@@ -1,0 +1,11 @@
+{
+  "id": "com.stupidtree.hita.ui.group",
+  "name": "课表组合",
+  "version": "0.1.2",
+  "entryClass": "com.stupidtree.hita.ui.group.GroupUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.group"
+  ]
+}
