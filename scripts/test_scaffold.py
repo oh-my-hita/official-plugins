@@ -33,13 +33,13 @@ class ScaffoldTests(unittest.TestCase):
         self.manifest_path = SCAFFOLD_ROOT / "catalog" / "plugins-manifest.json"
         self.plugins = load_plugins(str(self.manifest_path))
 
-    def test_catalog_contains_all_28_official_plugins_with_valid_v2_gate(self) -> None:
+    def test_catalog_contains_all_official_plugins_with_valid_v2_gate(self) -> None:
         dex_plugins = [p for p in self.plugins if p["type"] == "dex"]
         ui_plugins = [p for p in self.plugins if p["type"] == "ui"]
-        self.assertEqual(5, len(dex_plugins))
-        self.assertEqual(23, len(ui_plugins))
-        self.assertEqual(28, len({p["slug"] for p in self.plugins}))
-        self.assertEqual(28, len({p["id"] for p in self.plugins}))
+        self.assertEqual(7, len(dex_plugins))
+        self.assertEqual(25, len(ui_plugins))
+        self.assertEqual(32, len({p["slug"] for p in self.plugins}))
+        self.assertEqual(32, len({p["id"] for p in self.plugins}))
 
         for p in self.plugins:
             v2_doc = build_v2_manifest_from_catalog(p)
@@ -60,14 +60,14 @@ class ScaffoldTests(unittest.TestCase):
         )
         self.assertEqual(["eas-core"], [p["slug"] for p in only_eas])
 
-        # 改共享 dex gradle -> 只触发 5 个 dex 插件
+        # 改共享 dex gradle -> 只触发 7 个 dex 插件
         shared_dex = detect_changed_plugins(["gradle/official-dex-plugin.gradle"], self.plugins)
-        self.assertEqual(5, len(shared_dex))
+        self.assertEqual(7, len(shared_dex))
         self.assertTrue(all(p["type"] == "dex" for p in shared_dex))
 
-        # 改共享 ui gradle -> 只触发 23 个 ui 插件
+        # 改共享 ui gradle -> 只触发 25 个 ui 插件
         shared_ui = detect_changed_plugins(["gradle/official-ui-plugin.gradle"], self.plugins)
-        self.assertEqual(23, len(shared_ui))
+        self.assertEqual(25, len(shared_ui))
         self.assertTrue(all(p["type"] == "ui" for p in shared_ui))
 
         # 改文档 -> 返回空 matrix
@@ -154,7 +154,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(["com.stupidtree.hita.ui.score"], [p["id"] for p in merged["uiPlugins"]])
 
     def test_workflow_templates_are_valid_yaml(self) -> None:
-        for rel in ("templates/workflows/ci.yml", "templates/workflows/release-plugins.yml"):
+        for rel in (".github/workflows/ci.yml", ".github/workflows/release-plugins.yml"):
             doc = yaml.safe_load((SCAFFOLD_ROOT / rel).read_text(encoding="utf-8"))
             self.assertIsInstance(doc, dict)
             self.assertIn("jobs", doc)

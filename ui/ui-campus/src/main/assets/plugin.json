@@ -1,16 +1,23 @@
 {
+  "schema": 2,
   "id": "com.stupidtree.hita.ui.campus",
+  "type": "ui",
   "name": "校园",
   "version": "0.1.0",
   "entryClass": "com.stupidtree.hita.plugin.campusui.CampusUiPlugin",
-  "apiVersion": 11,
+  "apiVersion": 15,
+  "requiresApi": 15,
   "composeVersion": "1.9.4",
   "capabilities": [
     "hita.ui.campus"
   ],
-  "requires": {
-    "services": [
-      "hita.campus"
-    ]
-  }
+  "provides": [
+    "hita.ui.campus"
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.campus",
+      "version": "^0.1.0"
+    }
+  ]
 }

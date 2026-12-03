@@ -1,11 +1,23 @@
 {
+  "schema": 2,
   "id": "com.stupidtree.hita.ui.todo",
+  "type": "ui",
   "name": "待办",
   "version": "0.1.0",
   "entryClass": "com.stupidtree.hita.plugin.todoui.TodoUiPlugin",
-  "apiVersion": 11,
+  "apiVersion": 15,
+  "requiresApi": 15,
   "composeVersion": "1.9.4",
   "capabilities": [
     "hita.ui.todo"
+  ],
+  "provides": [
+    "hita.ui.todo"
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.todo",
+      "version": "^0.1.0"
+    }
   ]
 }

@@ -710,7 +710,7 @@
       "name": "待办聚合 UI",
       "version": "0.1.0",
       "type": "ui",
-      "requiresApi": 12,
+      "requiresApi": 15,
       "entryClass": "com.stupidtree.hita.plugin.todoui.TodoUiPlugin",
       "artifactExt": ".apk",
       "gradleDistTask": "packageUiDist",
@@ -721,7 +721,7 @@
       "dependencies": [
         {
           "capability": "hita.core.todo",
-          "required": true
+          "version": "^0.1.0"
         }
       ],
       "sourceRepo": "kajimi16/OH-MY-HITA",
@@ -735,7 +735,7 @@
       "name": "校园服务 UI",
       "version": "0.1.0",
       "type": "ui",
-      "requiresApi": 12,
+      "requiresApi": 15,
       "entryClass": "com.stupidtree.hita.plugin.campusui.CampusUiPlugin",
       "artifactExt": ".apk",
       "gradleDistTask": "packageUiDist",
@@ -746,7 +746,7 @@
       "dependencies": [
         {
           "capability": "hita.core.campus",
-          "required": true
+          "version": "^0.1.0"
         }
       ],
       "sourceRepo": "kajimi16/OH-MY-HITA",
