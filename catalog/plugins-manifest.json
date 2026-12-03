@@ -31,14 +31,15 @@
       "sourceBranch": "master",
       "id": "com.stupidtree.hitax.eas",
       "name": "教务核心",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "type": "dex",
-      "requiresApi": 15,
+      "requiresApi": 14,
       "entryClass": "com.stupidtree.hitax.plugin.EasCorePlugin",
       "artifactExt": ".dex",
       "gradleDistTask": "packageDexDist",
       "provides": [
-        "hita.core.eas"
+        "hita.core.eas",
+        "hita.core.courseCatalog"
       ],
       "dependencies": []
     },

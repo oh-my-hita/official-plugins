@@ -124,8 +124,8 @@ class ScaffoldTests(unittest.TestCase):
             )
             self.assertEqual(len(dex_entry["sha256"]), 64)
             self.assertEqual(dex_entry["size"], len(b"dex\n035\x00dummy-bytecode"))
-            self.assertEqual(15, dex_entry["apiVersion"])
-            self.assertEqual(["hita.core.eas"], dex_entry["provides"])
+            self.assertEqual(14, dex_entry["apiVersion"])
+            self.assertEqual(["hita.core.eas", "hita.core.courseCatalog"], dex_entry["provides"])
 
             ui_manifest = build_v2_manifest_from_catalog(next(p for p in self.plugins if p["slug"] == "ui-score"))
             ui_manifest["version"] = "0.2.0"

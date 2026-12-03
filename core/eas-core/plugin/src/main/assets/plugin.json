@@ -1,11 +1,20 @@
 {
+  "schema": 2,
   "id": "com.stupidtree.hitax.eas",
-  "name": "教务备忘录核心",
-  "version": "0.3.0",
-  "apiVersion": 11,
+  "type": "dex",
+  "name": "教务核心",
+  "version": "0.3.6",
+  "apiVersion": 14,
+  "requiresApi": 14,
   "entryClass": "com.stupidtree.hitax.plugin.EasCorePlugin",
   "capabilities": [
+    "hita.core.eas",
+    "hita.core.courseCatalog",
     "hita.eas.exams"
   ],
-  "description": "T1 教务 headless 核心（登录/成绩/考试/空教室/培养计划）"
+  "provides": [
+    "hita.core.eas",
+    "hita.core.courseCatalog"
+  ],
+  "description": "T1 教务 headless 核心（认证/成绩/考试/空教室/培养计划/选课池）"
 }

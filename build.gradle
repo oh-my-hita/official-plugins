@@ -14,20 +14,20 @@ buildscript {
     }
 }
 
-subprojects {
-    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+subprojects { sub ->
+    sub.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
         kotlinOptions {
             jvmTarget = '1.8'
         }
     }
-    plugins.withId('com.android.library') {
-        if (project.name.startsWith('core-') && !project.tasks.findByName('packageDexDist')) {
-            apply from: rootProject.file('gradle/official-dex-plugin.gradle')
+    sub.plugins.withId('com.android.library') {
+        if (sub.name.startsWith('core-') && !sub.tasks.names.contains('packageDexDist')) {
+            sub.apply from: rootProject.file('gradle/official-dex-plugin.gradle')
         }
     }
-    plugins.withId('com.android.application') {
-        if (project.name.startsWith('ui-') && !project.tasks.findByName('packageUiDist')) {
-            apply from: rootProject.file('gradle/official-ui-plugin.gradle')
+    sub.plugins.withId('com.android.application') {
+        if (sub.name.startsWith('ui-') && !sub.tasks.names.contains('packageUiDist')) {
+            sub.apply from: rootProject.file('gradle/official-ui-plugin.gradle')
         }
     }
 }

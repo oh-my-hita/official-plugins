@@ -12,7 +12,7 @@ android {
 configurations { bundled }
 dependencies {
     bundled 'io.github.kajimi16.ohmyhita:plugin-eas-headless:12'
-    compileOnly 'io.github.kajimi16.ohmyhita:plugin-sdk:11'
+    compileOnly 'io.github.kajimi16.ohmyhita:plugin-sdk:14'
     compileOnly 'io.github.kajimi16.ohmyhita:plugin-eas-headless:12'
     implementation 'io.github.kajimi16.ohmyhita:plugin-eas-headless:12'
     compileOnly 'androidx.lifecycle:lifecycle-livedata-core:2.8.4'
@@ -47,8 +47,9 @@ tasks.register('buildPluginDex') {
             }
             j
         }
+        def isWin = System.getProperty('os.name', '').toLowerCase().contains('win')
         exec {
-            commandLine "$sdk/build-tools/35.0.0/d8",
+            commandLine "$sdk/build-tools/35.0.0/${isWin ? 'd8.bat' : 'd8'}",
                 '--lib', "$sdk/platforms/android-35/android.jar",
                 '--min-api', '23', '--output', outDir.absolutePath, jar.absolutePath, *extra.collect { it.absolutePath }
         }

@@ -11,7 +11,7 @@ android {
         targetSdk 33
         compileSdk 36
         versionCode 1
-        versionName rootProject.ext.mudpigVersion
+        versionName '0.1.0'
         multiDexEnabled false
     }
     compileOptions {
