@@ -1,0 +1,11 @@
+{
+  "id": "com.stupidtree.hita.ui.appearance",
+  "name": "外观与字体",
+  "version": "0.1.3",
+  "entryClass": "com.stupidtree.hita.ui.appearance.AppearanceUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.appearance"
+  ]
+}
