@@ -1,0 +1,11 @@
+{
+  "id": "com.stupidtree.hita.ui.notice",
+  "name": "校园通知",
+  "version": "0.1.2",
+  "entryClass": "com.stupidtree.hita.ui.notice.NoticeUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.notice"
+  ]
+}
