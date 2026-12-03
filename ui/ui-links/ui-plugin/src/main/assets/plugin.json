@@ -1,0 +1,11 @@
+{
+  "id": "com.stupidtree.hita.ui.links",
+  "name": "实用网址",
+  "version": "0.1.2",
+  "entryClass": "com.stupidtree.hita.ui.links.LinksUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.links"
+  ]
+}
