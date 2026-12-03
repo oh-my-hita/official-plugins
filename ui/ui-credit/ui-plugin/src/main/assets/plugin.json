@@ -1,0 +1,9 @@
+{
+  "id": "com.stupidtree.hita.ui.credit",
+  "name": "学分统计",
+  "version": "0.1.1",
+  "entryClass": "com.stupidtree.hita.ui.credit.CreditUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": ["hita.ui.credit"]
+}
