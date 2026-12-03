@@ -1,0 +1,11 @@
+{
+  "id": "com.stupidtree.hita.ui.score",
+  "name": "成绩分析",
+  "version": "0.1.2",
+  "entryClass": "com.stupidtree.hita.ui.score.ScoreUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.score"
+  ]
+}
