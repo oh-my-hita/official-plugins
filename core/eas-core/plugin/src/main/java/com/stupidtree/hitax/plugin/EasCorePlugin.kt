@@ -5,7 +5,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.stupidtree.component.data.DataState
 import com.stupidtree.hita.api.CourseCatalogService
+import com.stupidtree.hita.api.EasAccountService
 import com.stupidtree.hita.api.EasAuthService
+import com.stupidtree.hita.api.EasSessionService
 import com.stupidtree.hita.api.EmptyClassroomService
 import com.stupidtree.hita.api.ExamService
 import com.stupidtree.hita.api.HostEnvironmentService
@@ -13,14 +15,19 @@ import com.stupidtree.hita.api.Plugin
 import com.stupidtree.hita.api.PluginContext
 import com.stupidtree.hita.api.ScoreService
 import com.stupidtree.hita.api.TrainingPlanService
+import com.stupidtree.hita.api.dto.EasAccountDto
+import com.stupidtree.hita.api.dto.EasReimportResultDto
+import com.stupidtree.hitax.data.model.eas.EASToken
 import com.stupidtree.hitax.data.repository.EASRepository
 import com.stupidtree.hitax.data.source.preference.EasPreferenceSource
+import com.stupidtree.hitax.eas.EasRuntime
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * T1 EAS core. Uses the headless EAS AAR (no UI classes) and exposes auth,
- * scores, exams, classrooms, training-plan and course-catalog services.
+ * account, session, scores, exams, classrooms, training-plan and course-catalog services.
  */
 class EasCorePlugin : Plugin {
     override val id = "com.stupidtree.hitax.eas"
@@ -28,9 +35,12 @@ class EasCorePlugin : Plugin {
     override val requiresApi = 14
 
     override fun install(ctx: PluginContext) {
+        EasRuntime.ctx = ctx
         val app = (ctx.service(HostEnvironmentService.KEY)?.applicationContext as? Application)
             ?: error("缺少宿主 applicationContext")
         ctx.provide(EasAuthService.KEY, EasAuthImpl(app))
+        ctx.provide(EasAccountService.KEY, EasAccountImpl(app))
+        ctx.provide(EasSessionService.KEY, EasSessionImpl(app))
         ctx.provide(ScoreService.KEY, impl<ScoreService>("com.stupidtree.hitax.eas.ScoreServiceImpl", app))
         ctx.provide(EmptyClassroomService.KEY, impl<EmptyClassroomService>("com.stupidtree.hitax.eas.EmptyClassroomServiceImpl", app))
         ctx.provide(TrainingPlanService.KEY, impl<TrainingPlanService>("com.stupidtree.hitax.eas.TrainingPlanServiceImpl", app))
@@ -41,11 +51,92 @@ class EasCorePlugin : Plugin {
         })
     }
 
+    override fun uninstall(ctx: PluginContext) {
+        EasRuntime.ctx = null
+    }
+
     override fun purgeData() = Unit
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> impl(name: String, app: Application): T =
         Class.forName(name).getConstructor(Application::class.java).newInstance(app) as T
+}
+
+private class EasAccountImpl(private val application: Application) : EasAccountService {
+    private val repo get() = EASRepository.getInstance(application)
+
+    override fun account(): EasAccountDto {
+        val token = repo.getEasToken()
+        if (!token.isLogin()) return EasAccountDto(schemaVersion = 1, loggedIn = false, hasApiToken = false)
+        val display = token.name?.ifBlank { null } ?: token.username?.ifBlank { null }
+        val stuId = token.stuId?.ifBlank { null }
+        val sub = stuId ?: token.username?.ifBlank { null }
+        return EasAccountDto(
+            schemaVersion = 1,
+            loggedIn = true,
+            hasApiToken = !token.accessToken.isNullOrBlank(),
+            displayName = display,
+            subtitle = sub,
+            studentId = stuId,
+            avatarUrl = token.picture?.ifBlank { null },
+            studentType = token.stutype.name,
+            school = token.school?.ifBlank { null },
+            major = token.major?.ifBlank { null },
+            grade = token.grade?.ifBlank { null },
+        )
+    }
+}
+
+private class EasSessionImpl(private val application: Application) : EasSessionService {
+    private val repo get() = EASRepository.getInstance(application)
+
+    override fun logout() = repo.logout()
+
+    override fun autoReimportIfDue() {
+        val token = repo.getEasToken()
+        if (!token.isLogin()) return
+        startAutoReimport { }
+    }
+
+    override fun startAutoReimport(listener: (EasReimportResultDto) -> Unit) {
+        val finished = AtomicBoolean(false)
+        fun finish(result: EasReimportResultDto) {
+            if (finished.compareAndSet(false, true)) listener(result)
+        }
+
+        val token = repo.getEasToken()
+        if (!token.isLogin()) {
+            finish(
+                EasReimportResultDto(
+                    success = false,
+                    errorCode = "NOT_LOGGED_IN",
+                    finishedAt = System.currentTimeMillis(),
+                ),
+            )
+            return
+        }
+
+        runCatching {
+            repo.startAutoImportCurrentTimetable(token.stutype == EASToken.TYPE.UNDERGRAD) { ok ->
+                finish(
+                    EasReimportResultDto(
+                        success = ok,
+                        errorCode = if (ok) null else "IMPORT_FAILED",
+                        finishedAt = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }.onFailure { err ->
+            finish(
+                EasReimportResultDto(
+                    success = false,
+                    errorCode = "IMPORT_EXCEPTION",
+                    message = err.message,
+                    finishedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
 }
 
 private class EasAuthImpl(private val application: Application) : EasAuthService {
