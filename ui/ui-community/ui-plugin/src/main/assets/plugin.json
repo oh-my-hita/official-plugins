@@ -1,0 +1,9 @@
+{
+  "id": "com.stupidtree.hita.ui.community",
+  "name": "深圳课程浏览",
+  "version": "0.1.1",
+  "entryClass": "com.stupidtree.hita.ui.community.CommunityUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": ["hita.ui.community"]
+}
