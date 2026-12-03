@@ -1,0 +1,18 @@
+{
+  "id": "com.stupidtree.hita.ui.homework",
+  "name": "作业",
+  "version": "0.1.2",
+  "entryClass": "com.stupidtree.hita.ui.homework.HomeworkUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.homework"
+  ],
+  "mainTabs": [
+    {
+      "id": "homework",
+      "title": "作业",
+      "order": 5
+    }
+  ]
+}
