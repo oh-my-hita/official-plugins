@@ -1,0 +1,10 @@
+{
+  "id": "com.stupidtree.hita.ui.user",
+  "name": "个人主页",
+  "version": "0.1.1",
+  "entryClass": "com.stupidtree.hita.ui.user.UserUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": ["hita.ui.profile"],
+  "mainTabs": [{"id":"profile","title":"我的","order":40}]
+}
