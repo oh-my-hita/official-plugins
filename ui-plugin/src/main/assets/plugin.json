@@ -1,0 +1,10 @@
+{
+  "id": "com.stupidtree.hita.ui.theta",
+  "name": "社区",
+  "version": "0.1.1",
+  "entryClass": "com.stupidtree.hita.ui.theta.ThetaUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": ["hita.ui.theta"],
+  "mainTabs": [{"id":"theta","title":"社区","order":50}]
+}
