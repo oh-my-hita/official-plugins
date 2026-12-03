@@ -1,0 +1,11 @@
+{
+  "id": "com.stupidtree.hita.ui.compare",
+  "name": "课表对比",
+  "version": "0.1.2",
+  "entryClass": "com.stupidtree.hita.ui.compare.CompareUiPlugin",
+  "apiVersion": 11,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.compare"
+  ]
+}
