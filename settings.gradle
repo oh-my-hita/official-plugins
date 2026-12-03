@@ -1,0 +1,38 @@
+pluginManagement {
+    repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        maven { url = uri("https://raw.githubusercontent.com/oh-my-hita/plugin-sdk/master/maven") }
+        maven { url = uri("https://jitpack.io") }
+    }
+}
+
+rootProject.name = "oh-my-hita-official-plugins"
+
+['core', 'ui'].each { groupDir ->
+    def base = file(groupDir)
+    if (!base.isDirectory()) return
+    base.listFiles()
+        ?.findAll { it.isDirectory() }
+        ?.sort { it.name }
+        ?.each { dir ->
+            def nestedName = (groupDir == 'core') ? 'plugin' : 'ui-plugin'
+            def nested = new File(dir, nestedName)
+            def targetDir = new File(nested, 'build.gradle').isFile() ? nested : dir
+            if (new File(targetDir, 'build.gradle').isFile()) {
+                def projectPath = ":${groupDir}-${dir.name}"
+                include projectPath
+                project(projectPath).projectDir = targetDir
+            }
+        }
+}

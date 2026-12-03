@@ -1,0 +1,79 @@
+// 官方 *-core dex 运行时插件共享构建约定（Windows / Linux / macOS 通用）。
+// 产出：build/dist/<slug>.dex + build/dist/plugin.json
+
+def resolveAndroidSdk = {
+    def props = new Properties()
+    def localProps = rootProject.file('local.properties')
+    if (localProps.exists()) localProps.withInputStream { props.load(it) }
+    props.getProperty('sdk.dir') ?: System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+}
+
+def pluginSlug = {
+    def dir = project.projectDir
+    (dir.name == 'plugin' || dir.name == 'ui-plugin') ? dir.parentFile.name : dir.name
+}
+
+tasks.register('packageDexJar', Jar) {
+    dependsOn 'compileDebugKotlin', 'compileDebugJavaWithJavac'
+    from layout.buildDirectory.dir('tmp/kotlin-classes/debug')
+    from layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes')
+    archiveFileName = "${project.name}-classes.jar"
+    destinationDirectory = layout.buildDirectory.dir('dist')
+}
+
+tasks.register('packageDexDist') {
+    group = 'distribution'
+    description = 'Packages plugin dex and plugin.json into build/dist/'
+    dependsOn 'packageDexJar'
+    doLast {
+        def sdk = resolveAndroidSdk()
+        if (!sdk) throw new GradleException('找不到 Android SDK，请配置 ANDROID_HOME 或 local.properties')
+        def distDir = layout.buildDirectory.dir('dist').get().asFile
+        def isWin = System.getProperty('os.name', '').toLowerCase().contains('win')
+        def d8 = new File(sdk, "build-tools/35.0.0/${isWin ? 'd8.bat' : 'd8'}")
+        if (!d8.isFile()) d8 = new File(sdk, "build-tools/36.0.0/${isWin ? 'd8.bat' : 'd8'}")
+        def androidJar = new File(sdk, 'platforms/android-35/android.jar')
+        if (!androidJar.isFile()) androidJar = new File(sdk, 'platforms/android-36/android.jar')
+        def rJar = layout.buildDirectory.file('intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar').get().asFile
+        def classesJar = new File(distDir, "${project.name}-classes.jar")
+        def tmpDexDir = new File(distDir, 'dex-tmp')
+        tmpDexDir.deleteDir()
+        tmpDexDir.mkdirs()
+
+        def inputs = [classesJar]
+        if (rJar.exists()) inputs << rJar
+
+        def bundledCfg = project.configurations.findByName('bundled')
+        def extraJars = []
+        if (bundledCfg != null) {
+            bundledCfg.files.each { depFile ->
+                if (depFile.name.endsWith('.aar')) {
+                    def extracted = new File(tmpDexDir, "bundled-${depFile.name}.jar")
+                    new java.util.zip.ZipFile(depFile).withCloseable { zip ->
+                        def entry = zip.getEntry('classes.jar')
+                        if (entry != null) extracted.bytes = zip.getInputStream(entry).bytes
+                    }
+                    if (extracted.isFile()) extraJars << extracted
+                } else if (depFile.name.endsWith('.jar')) {
+                    extraJars << depFile
+                }
+            }
+        }
+        inputs.addAll(extraJars)
+
+        exec {
+            commandLine([d8.absolutePath, '--lib', androidJar.absolutePath, '--min-api', '23', '--output', tmpDexDir.absolutePath] + inputs*.absolutePath)
+        }
+        def classesDex = new File(tmpDexDir, 'classes.dex')
+        if (!classesDex.exists()) throw new GradleException('未生成 classes.dex')
+
+        def slug = pluginSlug()
+        new File(distDir, "${slug}.dex").bytes = classesDex.bytes
+        def manifest = file('src/main/assets/plugin.json')
+        if (!manifest.exists()) {
+            throw new GradleException("缺少插件清单：${manifest.absolutePath}")
+        }
+        new File(distDir, 'plugin.json').setText(manifest.getText('UTF-8'), 'UTF-8')
+        println "DIST_ARTIFACT ${new File(distDir, "${slug}.dex").absolutePath}"
+    }
+}

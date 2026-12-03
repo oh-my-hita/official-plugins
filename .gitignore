@@ -1,0 +1,9 @@
+.gradle/
+local.properties
+**/build/
+*.iml
+.idea/
+.DS_Store
+__pycache__/
+*.py[cod]
+staged-entries/

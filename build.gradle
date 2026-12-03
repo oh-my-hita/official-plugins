@@ -1,0 +1,33 @@
+buildscript {
+    ext {
+        compose_version = '1.9.4'
+        kotlin_version = '2.2.21'
+    }
+    repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.6.1'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlin_version"
+    }
+}
+
+subprojects {
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions {
+            jvmTarget = '1.8'
+        }
+    }
+    plugins.withId('com.android.library') {
+        if (project.name.startsWith('core-') && !project.tasks.findByName('packageDexDist')) {
+            apply from: rootProject.file('gradle/official-dex-plugin.gradle')
+        }
+    }
+    plugins.withId('com.android.application') {
+        if (project.name.startsWith('ui-') && !project.tasks.findByName('packageUiDist')) {
+            apply from: rootProject.file('gradle/official-ui-plugin.gradle')
+        }
+    }
+}
