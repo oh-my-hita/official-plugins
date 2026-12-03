@@ -1,0 +1,14 @@
+buildscript {
+    ext { compose_version = '1.9.4'; kotlin_version = '2.2.21' }
+    repositories { google(); mavenCentral(); maven { url = uri("https://maven.aliyun.com/repository/public") } }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.6.1'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlin_version"
+    }
+}
+allprojects {
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions { jvmTarget = '1.8' }
+    }
+}

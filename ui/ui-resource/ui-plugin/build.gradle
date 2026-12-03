@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+    id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+android {
+    namespace 'com.stupidtree.hita.ui.resource'
+    defaultConfig {
+        applicationId 'com.stupidtree.hita.ui.resource'
+        minSdkVersion 23
+        targetSdk 33
+        compileSdk 36
+        versionCode 1
+        versionName '0.4.10'
+    }
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions { jvmTarget = '1.8' }
+}
+dependencies {
+    compileOnly 'io.github.kajimi16.ohmyhita:plugin-sdk:11'
+    compileOnly "androidx.compose.runtime:runtime:1.9.4"
+    compileOnly "androidx.compose.ui:ui:1.9.4"
+    compileOnly "androidx.compose.foundation:foundation:1.9.4"
+    compileOnly "androidx.compose.material:material:1.9.4"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+    compileOnly "androidx.compose.runtime:runtime-livedata:1.9.4"
+    compileOnly "androidx.activity:activity-compose:1.9.1"
+    compileOnly "androidx.lifecycle:lifecycle-livedata-core:2.8.4"
+    compileOnly 'io.noties.markwon:core:4.6.2'
+    compileOnly 'io.noties.markwon:html:4.6.2'
+    compileOnly 'io.noties.markwon:linkify:4.6.2'
+    compileOnly 'io.noties.markwon:ext-tables:4.6.2'
+    compileOnly 'io.noties.markwon:ext-strikethrough:4.6.2'
+    compileOnly 'io.noties.markwon:ext-tasklist:4.6.2'
+    compileOnly 'io.noties.markwon:ext-latex:4.6.2'
+    compileOnly 'io.noties.markwon:image-glide:4.6.2'
+    compileOnly 'ru.noties:jlatexmath-android:0.2.0'
+    compileOnly 'com.github.bumptech.glide:glide:4.16.0'
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+}
