@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "id": "com.stupidtree.hita.ui.next.todo",
+  "type": "ui",
+  "name": "作业与实验",
+  "version": "0.1.0",
+  "entryClass": "com.stupidtree.hita.ui.next.todo.NextTodoUiPlugin",
+  "apiVersion": 15,
+  "requiresApi": 15,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.next.todo"
+  ],
+  "provides": [
+    "hita.ui.next.todo"
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.todo",
+      "version": "^0.1.0",
+      "reason": "聚合 Grader 与 GeniusTA 作业及实验待办"
+    },
+    {
+      "capability": "hita.core.resource",
+      "version": "^0.1.0",
+      "optional": true,
+      "reason": "按作业课程关键词快捷检索课程资料"
+    }
+  ]
+}
