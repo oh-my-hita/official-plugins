@@ -1,11 +1,24 @@
 {
+  "schema": 2,
   "id": "com.stupidtree.hita.ui.score",
+  "type": "ui",
   "name": "成绩分析",
   "version": "0.1.2",
   "entryClass": "com.stupidtree.hita.ui.score.ScoreUiPlugin",
-  "apiVersion": 11,
+  "apiVersion": 15,
+  "requiresApi": 15,
   "composeVersion": "1.9.4",
   "capabilities": [
     "hita.ui.score"
+  ],
+  "provides": [
+    "hita.ui.score"
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.eas",
+      "version": "^0.3.0",
+      "reason": "读取课程成绩与绩点"
+    }
   ]
 }
