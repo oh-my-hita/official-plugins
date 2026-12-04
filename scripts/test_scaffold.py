@@ -113,6 +113,53 @@ class ScaffoldTests(unittest.TestCase):
             [p["slug"] for p in next_lib_hit],
         )
 
+        # 改 gradle/official-ui-test.gradle 或 libs/ui-test-harness/** -> 仅触发已接入测试脚手架的 UI 插件
+        ui_test_script_hit = detect_changed_plugins(
+            ["gradle/official-ui-test.gradle"],
+            self.plugins,
+        )
+        ui_test_harness_hit = detect_changed_plugins(
+            ["libs/ui-test-harness/src/main/java/com/stupidtree/hita/ui/testing/FakePluginUiHost.kt"],
+            self.plugins,
+        )
+        self.assertEqual(ui_test_script_hit, ui_test_harness_hit)
+        self.assertTrue(len(ui_test_script_hit) >= 2)
+        self.assertTrue(all(p["type"] == "ui" for p in ui_test_script_hit))
+        hit_slugs = {p["slug"] for p in ui_test_script_hit}
+        self.assertIn("ui-score", hit_slugs)
+        self.assertIn("ui-next-today", hit_slugs)
+        self.assertNotIn("eas-core", hit_slugs)
+
+    def test_ui_test_scaffold_preserves_release_compile_only_isolation(self) -> None:
+        ui_test_gradle = SCAFFOLD_ROOT / "gradle" / "official-ui-test.gradle"
+        self.assertTrue(ui_test_gradle.is_file(), "Missing gradle/official-ui-test.gradle")
+        text = ui_test_gradle.read_text(encoding="utf-8")
+        self.assertIn("testImplementation project(':ui-test-harness')", text)
+        self.assertIn("includeAndroidResources = true", text)
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            self.assertFalse(
+                stripped.startswith("implementation ") or stripped.startswith("api "),
+                msg=f"official-ui-test.gradle must never leak release dependency: {stripped}",
+            )
+
+        for p in self.plugins:
+            if p["type"] != "ui":
+                continue
+            for rel in ("ui-plugin/build.gradle", "build.gradle"):
+                build_file = SCAFFOLD_ROOT / p["dir"] / rel
+                if not build_file.is_file():
+                    continue
+                for line in build_file.read_text(encoding="utf-8").splitlines():
+                    stripped = line.strip()
+                    if ":ui-test-harness" in stripped and not stripped.startswith("//"):
+                        self.assertTrue(
+                            stripped.startswith("testImplementation"),
+                            msg=f"{build_file} must only depend on :ui-test-harness via testImplementation",
+                        )
+
     def test_migrate_commands_and_only_filter(self) -> None:
         catalog = {"plugins": self.plugins}
         selected = select_plugins(catalog, "timetable-core,ui-mudpig")
@@ -395,6 +442,10 @@ class ScaffoldTests(unittest.TestCase):
         release_wf = loaded["release-plugins.yml"]
         sync_steps = release_wf["jobs"]["sync-registry-pr"]["steps"]
         self.assertTrue(any(step.get("id") == "auth" for step in sync_steps))
+
+        ci_wf = loaded["ci.yml"]
+        self.assertIn("verify_ui_test_harness", ci_wf["jobs"]["detect"]["outputs"])
+        self.assertIn("verify-shared-libs", ci_wf["jobs"])
 
 
 if __name__ == "__main__":

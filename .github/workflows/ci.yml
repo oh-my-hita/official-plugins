@@ -26,6 +26,7 @@ jobs:
       matrix: ${{ steps.changed.outputs.matrix }}
       has_changes: ${{ steps.changed.outputs.has_changes }}
       verify_next_design: ${{ steps.changed.outputs.verify_next_design }}
+      verify_ui_test_harness: ${{ steps.changed.outputs.verify_ui_test_harness }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,14 +41,16 @@ jobs:
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           COUNT=$(python3 -c 'import json,sys; print(len(json.loads(sys.argv[1])["include"]))' "$MATRIX")
           NEXT_DESIGN_HIT=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" | grep -E '^(libs/next-design/|settings\.gradle$|build\.gradle$)' >/dev/null && echo true || echo false)
+          UI_HARNESS_HIT=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" | grep -E '^(libs/ui-test-harness/|gradle/official-ui-test\.gradle$|settings\.gradle$|build\.gradle$)' >/dev/null && echo true || echo false)
           python3 -B scripts/test_scaffold.py
           (cd tools/plugin-manifest && python3 -B -m unittest discover -s tests -v)
           echo "has_changes=$([ "$COUNT" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "verify_next_design=$NEXT_DESIGN_HIT" >> "$GITHUB_OUTPUT"
+          echo "verify_ui_test_harness=$UI_HARNESS_HIT" >> "$GITHUB_OUTPUT"
 
   verify-shared-libs:
     needs: detect
-    if: needs.detect.outputs.verify_next_design == 'true'
+    if: needs.detect.outputs.verify_next_design == 'true' || needs.detect.outputs.verify_ui_test_harness == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -68,9 +71,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build & test :next-design shared library
+        if: needs.detect.outputs.verify_next_design == 'true'
         run: |
           chmod +x gradlew
           ./gradlew :next-design:testDebugUnitTest :next-design:assembleRelease --console=plain
+
+      - name: Build & test :ui-test-harness offline UI test library
+        if: needs.detect.outputs.verify_ui_test_harness == 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew :ui-test-harness:testDebugUnitTest --console=plain
 
   verify-plugin:
     needs: detect
