@@ -56,18 +56,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Ensure Android SDK 35 & Build Tools
+      - name: Ensure Android SDK 35/36 & Build Tools
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/platforms/android-36" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" > /dev/null
           fi
 
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build & validate ${{ matrix.slug }} (${{ matrix.type }})
         run: |
+          chmod +x gradlew
           ./gradlew "${{ matrix.gradleProject }}:testDebugUnitTest" "${{ matrix.gradleProject }}:${{ matrix.gradleDistTask }}" --console=plain
+          DIST_DIR=""
+          for candidate in \
+            "${{ matrix.dir }}/ui-plugin/build/dist" \
+            "${{ matrix.dir }}/plugin/build/dist" \
+            "${{ matrix.dir }}/build/dist"; do
+            if [ -f "$candidate/plugin.json" ]; then
+              DIST_DIR="$candidate"
+              break
+            fi
+          done
+          if [ -z "$DIST_DIR" ]; then
+            echo "ERROR: build/dist/plugin.json not found under ${{ matrix.dir }}" >&2
+            exit 1
+          fi
           python3 scripts/prepare_release_entry.py \
-            --manifest "${{ matrix.dir }}/build/dist/plugin.json" \
+            --manifest "$DIST_DIR/plugin.json" \
             --verify-only

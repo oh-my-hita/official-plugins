@@ -69,23 +69,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Ensure Android SDK 35 & Build Tools
+      - name: Ensure Android SDK 35/36 & Build Tools
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/platforms/android-36" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" > /dev/null
           fi
 
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build ${{ matrix.slug }} artifact (${{ matrix.type }})
-        run: ./gradlew "${{ matrix.gradleProject }}:${{ matrix.gradleDistTask }}" --console=plain
+        run: |
+          chmod +x gradlew
+          ./gradlew "${{ matrix.gradleProject }}:${{ matrix.gradleDistTask }}" --console=plain
 
       - name: Validate v2 manifest & prepare release metadata
         id: meta
         run: |
-          MANIFEST="${{ matrix.dir }}/build/dist/plugin.json"
-          ARTIFACT="${{ matrix.dir }}/build/dist/${{ matrix.slug }}${{ matrix.artifactExt }}"
+          DIST_DIR=""
+          for candidate in \
+            "${{ matrix.dir }}/ui-plugin/build/dist" \
+            "${{ matrix.dir }}/plugin/build/dist" \
+            "${{ matrix.dir }}/build/dist"; do
+            if [ -f "$candidate/plugin.json" ]; then
+              DIST_DIR="$candidate"
+              break
+            fi
+          done
+          if [ -z "$DIST_DIR" ]; then
+            echo "ERROR: build/dist/plugin.json not found under ${{ matrix.dir }}" >&2
+            exit 1
+          fi
+          MANIFEST="$DIST_DIR/plugin.json"
+          ARTIFACT="$DIST_DIR/${{ matrix.slug }}${{ matrix.artifactExt }}"
           python3 scripts/prepare_release_entry.py --manifest "$MANIFEST" --verify-only
           VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$MANIFEST")
           TAG="${{ matrix.slug }}-v${VERSION}"
