@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.library'
+    id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'com.stupidtree.hita.ui.testing'
+    compileSdk 36
+
+    defaultConfig {
+        minSdkVersion 23
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+}
+
+// 仅供 UI 插件 `testImplementation project(':ui-test-harness')` 使用的离线测试支撑库。
+// 严禁任何插件通过 `implementation` 引入本模块，以免测试依赖进入 Release APK。
+dependencies {
+    api 'io.github.kajimi16.ohmyhita:plugin-sdk:14'
+    api 'junit:junit:4.13.2'
+    api 'org.robolectric:robolectric:4.14.1'
+    api 'androidx.test:core:1.6.1'
+    api "androidx.compose.runtime:runtime:${rootProject.ext.compose_version}"
+    api "androidx.compose.runtime:runtime-livedata:${rootProject.ext.compose_version}"
+    api "androidx.compose.ui:ui:${rootProject.ext.compose_version}"
+    api "androidx.compose.foundation:foundation:${rootProject.ext.compose_version}"
+    api "androidx.compose.material3:material3:1.4.0"
+    api "androidx.compose.ui:ui-test-junit4:${rootProject.ext.compose_version}"
+    api 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3'
+    api 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+    api 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3'
+    api 'androidx.arch.core:core-testing:2.2.0'
+    debugImplementation "androidx.compose.ui:ui-test-manifest:${rootProject.ext.compose_version}"
+}

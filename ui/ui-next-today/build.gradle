@@ -45,3 +45,5 @@ dependencies {
     testImplementation "androidx.compose.runtime:runtime:1.9.4"
     testImplementation "androidx.compose.ui:ui:1.9.4"
 }
+
+apply from: rootProject.file('gradle/official-ui-test.gradle')

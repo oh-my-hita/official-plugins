@@ -1,0 +1,38 @@
+// 官方 ui-* Compose UI 插件离线渲染回归与基础单测共享约定。
+//
+// 接入方式（在 ui/<slug>/build.gradle 或 ui/<slug>/ui-plugin/build.gradle 末尾追加 1 行）：
+//   apply from: rootProject.file('gradle/official-ui-test.gradle')
+//
+// 产物隔离保证：
+// - Compose 运行时 AAR 与 ui-test-manifest 仅挂载于 debugImplementation（供 AGP 为
+//   testDebugUnitTest 合并 androidx.customview.poolingcontainer / compose.ui 的 R 类资源与
+//   androidx.activity.ComponentActivity 清单声明）；
+// - :ui-test-harness（含 FakePluginUiHost、Robolectric、ui-test-junit4）仅挂载于 testImplementation；
+// - assembleRelease / packageUiDist 构建 release 变体，完全隔离 debugImplementation 与
+//   testImplementation，严格保持 Compose 与 plugin-sdk 为 compileOnly，绝不增大 Release APK。
+
+def composeVer = rootProject.ext.has('compose_version') ? rootProject.ext.compose_version : '1.9.4'
+def material3Ver = rootProject.ext.has('material3_version') ? rootProject.ext.material3_version : '1.4.0'
+
+android {
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+            all { testTask ->
+                testTask.systemProperty 'robolectric.logging.enabled', 'false'
+            }
+        }
+    }
+}
+
+dependencies {
+    debugImplementation "androidx.compose.runtime:runtime:${composeVer}"
+    debugImplementation "androidx.compose.runtime:runtime-livedata:${composeVer}"
+    debugImplementation "androidx.compose.ui:ui:${composeVer}"
+    debugImplementation "androidx.compose.foundation:foundation:${composeVer}"
+    debugImplementation "androidx.compose.material3:material3:${material3Ver}"
+    debugImplementation "androidx.compose.ui:ui-test-manifest:${composeVer}"
+
+    testImplementation project(':ui-test-harness')
+}

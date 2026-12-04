@@ -6,6 +6,7 @@
 - 改动位于 `core/<slug>/` 或 `ui/<slug>/` -> 仅触发对应插件；
 - 改动 `gradle/official-dex-plugin.gradle` -> 触发全部 `dex` 插件；
 - 改动 `gradle/official-ui-plugin.gradle` -> 触发全部 `ui` 插件；
+- 改动 `gradle/official-ui-test.gradle` 或 `libs/ui-test-harness/` -> 仅触发已接入离线 UI 测试脚手架的 `ui` 插件；
 - 改动 `libs/next-design/` -> 仅触发 `ui-next-*` 原创整合包 UI 插件（不触发既有复刻插件）；
 - 改动根级 `build.gradle` / `gradle.properties` -> 触发全部插件；
 - 改动 `settings.gradle` / `catalog/plugins-manifest.json` / 文档 -> 由脚手架与共享库构建校验，不盲目重编全量既有插件；
@@ -23,8 +24,9 @@ import sys
 from typing import Any, Dict, List, Optional, Sequence
 
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MANIFEST = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    REPO_ROOT,
     "catalog",
     "plugins-manifest.json",
 )
@@ -35,10 +37,27 @@ def load_plugins(manifest_path: str = DEFAULT_MANIFEST) -> List[Dict[str, Any]]:
         return json.load(fp).get("plugins", [])
 
 
+def uses_ui_test_scaffold(plugin: Dict[str, Any], repo_root: str = REPO_ROOT) -> bool:
+    if plugin.get("type") != "ui":
+        return False
+    plugin_dir = os.path.join(repo_root, plugin["dir"])
+    for candidate in (
+        os.path.join(plugin_dir, "ui-plugin", "build.gradle"),
+        os.path.join(plugin_dir, "build.gradle"),
+    ):
+        if os.path.isfile(candidate):
+            with open(candidate, "r", encoding="utf-8") as fp:
+                content = fp.read()
+            if "official-ui-test.gradle" in content or ":ui-test-harness" in content:
+                return True
+    return False
+
+
 def detect_changed_plugins(
     changed_files: Sequence[str],
     plugins: Sequence[Dict[str, Any]],
     only_slug: Optional[str] = None,
+    repo_root: str = REPO_ROOT,
 ) -> List[Dict[str, Any]]:
     if only_slug:
         wanted = {s.strip() for s in only_slug.split(",") if s.strip()}
@@ -57,6 +76,10 @@ def detect_changed_plugins(
 
     trigger_all_dex = "gradle/official-dex-plugin.gradle" in norm_files
     trigger_all_ui = "gradle/official-ui-plugin.gradle" in norm_files
+    trigger_ui_test_consumers = (
+        "gradle/official-ui-test.gradle" in norm_files
+        or any(f.startswith("libs/ui-test-harness/") for f in norm_files)
+    )
     trigger_next_ui = any(f.startswith("libs/next-design/") for f in norm_files)
 
     selected: List[Dict[str, Any]] = []
@@ -67,6 +90,7 @@ def detect_changed_plugins(
         hit = (
             (trigger_all_dex and p["type"] == "dex")
             or (trigger_all_ui and p["type"] == "ui")
+            or (trigger_ui_test_consumers and uses_ui_test_scaffold(p, repo_root=repo_root))
             or (trigger_next_ui and is_next_ui)
             or any(f.startswith(prefix) for f in norm_files)
         )

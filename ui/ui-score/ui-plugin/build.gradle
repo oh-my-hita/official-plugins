@@ -31,3 +31,5 @@ dependencies {
     testImplementation 'io.github.kajimi16.ohmyhita:plugin-sdk:11'
     testImplementation "androidx.compose.runtime:runtime:1.9.4"
 }
+
+apply from: rootProject.file('gradle/official-ui-test.gradle')
