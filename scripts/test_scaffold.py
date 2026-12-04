@@ -42,13 +42,30 @@ class ScaffoldTests(unittest.TestCase):
         dex_plugins = [p for p in self.plugins if p["type"] == "dex"]
         ui_plugins = [p for p in self.plugins if p["type"] == "ui"]
         self.assertEqual(7, len(dex_plugins))
-        self.assertEqual(25, len(ui_plugins))
-        self.assertEqual(32, len({p["slug"] for p in self.plugins}))
-        self.assertEqual(32, len({p["id"] for p in self.plugins}))
+        self.assertEqual(30, len(ui_plugins))
+        self.assertEqual(37, len({p["slug"] for p in self.plugins}))
+        self.assertEqual(37, len({p["id"] for p in self.plugins}))
 
         for p in self.plugins:
             v2_doc = build_v2_manifest_from_catalog(p)
             self.assertEqual([], validate_v2_manifest(v2_doc), msg=f"Failed v2 validation for {p['slug']}")
+
+        next_plugins = [p for p in self.plugins if p["slug"].startswith("ui-next-")]
+        self.assertEqual(
+            ["ui-next-today", "ui-next-timetable", "ui-next-study", "ui-next-todo", "ui-next-profile"],
+            [p["slug"] for p in next_plugins],
+        )
+        for p in next_plugins:
+            embedded_path = SCAFFOLD_ROOT / p["dir"] / "src" / "main" / "assets" / "plugin.json"
+            self.assertTrue(embedded_path.is_file(), msg=f"Missing embedded plugin.json for {p['slug']}")
+            embedded = json.loads(embedded_path.read_text(encoding="utf-8"))
+            self.assertEqual([], validate_v2_manifest(embedded), msg=f"Invalid embedded plugin.json for {p['slug']}")
+            self.assertEqual(p["id"], embedded["id"])
+            self.assertEqual(p["entryClass"], embedded["entryClass"])
+            self.assertEqual(15, embedded["requiresApi"])
+            self.assertEqual(p["provides"], embedded["provides"])
+            self.assertEqual(p["provides"], embedded["capabilities"])
+            self.assertEqual(p["dependencies"], embedded["dependencies"])
 
     def test_detect_changed_plugins_incremental_and_shared_rules(self) -> None:
         # 仅改一个 UI 插件
@@ -70,54 +87,31 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual(7, len(shared_dex))
         self.assertTrue(all(p["type"] == "dex" for p in shared_dex))
 
-        # 改共享 ui gradle -> 只触发 25 个 ui 插件
+        # 改共享 ui gradle -> 只触发 30 个 ui 插件
         shared_ui = detect_changed_plugins(["gradle/official-ui-plugin.gradle"], self.plugins)
-        self.assertEqual(25, len(shared_ui))
+        self.assertEqual(30, len(shared_ui))
         self.assertTrue(all(p["type"] == "ui" for p in shared_ui))
 
         # 改文档 -> 返回空 matrix
         docs_only = detect_changed_plugins(["README.md", "docs/guide.md"], self.plugins)
         self.assertEqual({"include": []}, to_github_matrix(docs_only))
 
-        # 改 settings.gradle 或 catalog/plugins-manifest.json -> 不触发全量 32 个既有插件无效重编
+        # 改 settings.gradle 或 catalog/plugins-manifest.json -> 不触发全量 37 个既有插件无效重编
         settings_only = detect_changed_plugins(
             ["settings.gradle", "catalog/plugins-manifest.json"],
             self.plugins,
         )
         self.assertEqual([], settings_only)
 
-        # 改 libs/next-design/** -> 仅触发 ui-next-* 插件，绝不触发既有复刻 ui-* 或 core/* 插件
-        next_lib_without_next_plugins = detect_changed_plugins(
+        # 改 libs/next-design/** -> 仅触发 5 个 ui-next-* 插件，绝不触发既有复刻 ui-* 或 core/* 插件
+        next_lib_hit = detect_changed_plugins(
             ["libs/next-design/src/main/java/com/stupidtree/hita/ui/next/design/NextTheme.kt"],
             self.plugins,
         )
-        self.assertEqual([], [p["slug"] for p in next_lib_without_next_plugins])
-
-        synthetic_with_next = list(self.plugins) + [
-            {
-                "slug": "ui-next-today",
-                "dir": "ui/ui-next-today",
-                "gradleProject": ":ui-ui-next-today",
-                "type": "ui",
-                "gradleDistTask": "packageUiDist",
-                "artifactExt": ".apk",
-                "id": "com.stupidtree.hita.ui.next.today",
-            },
-            {
-                "slug": "ui-next-study",
-                "dir": "ui/ui-next-study",
-                "gradleProject": ":ui-ui-next-study",
-                "type": "ui",
-                "gradleDistTask": "packageUiDist",
-                "artifactExt": ".apk",
-                "id": "com.stupidtree.hita.ui.next.study",
-            },
-        ]
-        next_lib_hit = detect_changed_plugins(
-            ["libs/next-design/src/main/java/com/stupidtree/hita/ui/next/design/NextTheme.kt"],
-            synthetic_with_next,
+        self.assertEqual(
+            ["ui-next-today", "ui-next-timetable", "ui-next-study", "ui-next-todo", "ui-next-profile"],
+            [p["slug"] for p in next_lib_hit],
         )
-        self.assertEqual(["ui-next-today", "ui-next-study"], [p["slug"] for p in next_lib_hit])
 
     def test_migrate_commands_and_only_filter(self) -> None:
         catalog = {"plugins": self.plugins}
