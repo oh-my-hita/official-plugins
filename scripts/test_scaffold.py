@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 单元测试：验证 official-plugins Monorepo 脚手架的清单目录、增量检测、迁移脚本、
-v2 清单校验（含 9.4 节 dependencies->requiresApi>=15 门禁）、sha256 计算与 registry 合并。
+v2 清单校验（含 9.4 节 dependencies->requiresApi>=15 门禁）、trustTier/repo/分片路径映射、
+sha256 计算、分片与索引历史版本合并，以及全部 GitHub Actions 工作流 YAML 解析。
 """
 
 from __future__ import annotations
 
 import json
-import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -22,9 +23,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 from detect_changed_plugins import detect_changed_plugins, load_plugins, to_github_matrix  # noqa: E402
 from migrate_repos import archive_command, build_v2_manifest_from_catalog, select_plugins, subtree_commands  # noqa: E402
 from prepare_release_entry import (  # noqa: E402
+    DEFAULT_OFFICIAL_REPO_URL,
     build_registry_entry,
     merge_into_registry_index,
+    merge_shard_entry,
+    shard_rel_path,
     validate_v2_manifest,
+    write_shard_file,
 )
 
 
@@ -107,6 +112,18 @@ class ScaffoldTests(unittest.TestCase):
         del missing_compose["composeVersion"]
         self.assertTrue(any("composeVersion" in e for e in validate_v2_manifest(missing_compose)))
 
+    def test_shard_path_mapping_and_validation(self) -> None:
+        self.assertEqual("manifests/dex/com.stupidtree.hitax.eas.json", shard_rel_path("dex", "com.stupidtree.hitax.eas"))
+        self.assertEqual("manifests/ui/com.stupidtree.hita.ui.score.json", shard_rel_path("ui", "com.stupidtree.hita.ui.score"))
+        self.assertEqual("manifests/desktop/com.example.hita.desktop.notes.json", shard_rel_path("jar", "com.example.hita.desktop.notes"))
+
+        with self.assertRaises(ValueError):
+            shard_rel_path("unknown", "com.example.demo")
+        with self.assertRaises(ValueError):
+            shard_rel_path("ui", "../evil")
+        with self.assertRaises(ValueError):
+            shard_rel_path("dex", "bad/id")
+
     def test_prepare_release_entry_computes_sha256_and_merges_preserving_history(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tmp = pathlib.Path(td)
@@ -126,6 +143,8 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(dex_entry["size"], len(b"dex\n035\x00dummy-bytecode"))
             self.assertEqual(14, dex_entry["apiVersion"])
             self.assertEqual(["hita.core.eas", "hita.core.courseCatalog"], dex_entry["provides"])
+            self.assertEqual("official", dex_entry["trustTier"])
+            self.assertEqual(DEFAULT_OFFICIAL_REPO_URL, dex_entry["repo"])
 
             ui_manifest = build_v2_manifest_from_catalog(next(p for p in self.plugins if p["slug"] == "ui-score"))
             ui_manifest["version"] = "0.2.0"
@@ -135,6 +154,7 @@ class ScaffoldTests(unittest.TestCase):
                 "https://github.com/oh-my-hita/official-plugins/releases/download/ui-score-v0.2.0/ui-score.apk",
             )
             self.assertEqual("1.9.4", ui_entry["composeVersion"])
+            self.assertEqual("official", ui_entry["trustTier"])
 
             index_data = {
                 "plugins": [
@@ -153,11 +173,194 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(["0.4.0", "0.3.5"], [v["version"] for v in eas_after["versions"]])
             self.assertEqual(["com.stupidtree.hita.ui.score"], [p["id"] for p in merged["uiPlugins"]])
 
+    def test_trust_tier_repo_url_and_shard_version_history_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            apk_v1 = tmp / "gpa-planner-v1.apk"
+            apk_v1.write_bytes(b"PK\x03\x04community-v1")
+            apk_v2 = tmp / "gpa-planner-v2.apk"
+            apk_v2.write_bytes(b"PK\x03\x04community-v2-bytes")
+
+            community_manifest = {
+                "schema": 2,
+                "id": "com.example.hita.ui.gpa_planner",
+                "type": "ui",
+                "name": "绩点规划助手",
+                "version": "0.1.0",
+                "description": "模拟后续学期绩点",
+                "requiresApi": 15,
+                "composeVersion": "1.9.4",
+                "entryClass": "com.example.hita.ui.gpa.GpaPlannerUiPlugin",
+                "provides": ["com.example.hita.gpa_planner"],
+                "dependencies": [{"capability": "hita.core.eas", "version": "^0.3.0"}],
+            }
+
+            # community 缺少 repo_url 必须拒绝
+            with self.assertRaises(ValueError):
+                build_registry_entry(
+                    community_manifest,
+                    apk_v1,
+                    "https://github.com/example/gpa-planner/releases/download/v0.1.0/gpa-planner.apk",
+                    trust_tier="community",
+                )
+
+            # community 声明 hita.* 保留能力必须拒绝
+            reserved_cap_manifest = dict(community_manifest, provides=["hita.core.eas"])
+            with self.assertRaises(ValueError):
+                build_registry_entry(
+                    reserved_cap_manifest,
+                    apk_v1,
+                    "https://github.com/example/gpa-planner/releases/download/v0.1.0/gpa-planner.apk",
+                    trust_tier="community",
+                    repo_url="https://github.com/example/gpa-planner",
+                )
+
+            # verified 可声明受限 hita.* 能力（交由 registry 侧 allowlist 审核）
+            verified_entry = build_registry_entry(
+                reserved_cap_manifest,
+                apk_v1,
+                "https://github.com/campus-org/hitwh-eas/releases/download/v0.1.0/hitwh-eas.apk",
+                trust_tier="verified",
+                repo_url="https://github.com/campus-org/hitwh-eas",
+            )
+            self.assertEqual("verified", verified_entry["trustTier"])
+            self.assertEqual("https://github.com/campus-org/hitwh-eas", verified_entry["repo"])
+
+            # 桌面端 jar 插件分片路径与条目生成
+            jar_file = tmp / "desktop-notes.jar"
+            jar_file.write_bytes(b"PK\x03\x04desktop-jar")
+            jar_manifest = {
+                "schema": 2,
+                "id": "com.example.hita.desktop.notes",
+                "type": "jar",
+                "name": "桌面课程笔记",
+                "version": "0.1.0",
+                "requiresApi": 15,
+                "entryClass": "com.example.hita.desktop.NotesPlugin",
+                "provides": ["com.example.hita.desktop.notes"],
+                "dependencies": [],
+            }
+            jar_entry = build_registry_entry(
+                jar_manifest,
+                jar_file,
+                "https://github.com/example/desktop-notes/releases/download/v0.1.0/desktop-notes.jar",
+                trust_tier="community",
+                repo_url="https://github.com/example/desktop-notes",
+            )
+            written_jar = write_shard_file(tmp / "reg-out", jar_entry)
+            self.assertEqual(tmp / "reg-out" / "manifests" / "desktop" / "com.example.hita.desktop.notes.json", written_jar)
+
+            # CLI 端到端验证：--shard-path 与 --write-shard-root 保留历史 versions[] 及已有元数据
+            manifest_path = tmp / "plugin.json"
+            manifest_path.write_text(json.dumps(community_manifest, ensure_ascii=False), encoding="utf-8")
+            script = str(SCRIPTS_DIR / "prepare_release_entry.py")
+
+            shard_proc = subprocess.run(
+                [sys.executable, "-B", script, "--manifest", str(manifest_path), "--shard-path", "--trust-tier", "community"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual("manifests/ui/com.example.hita.ui.gpa_planner.json", shard_proc.stdout.strip())
+
+            reg_root = tmp / "registry"
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    script,
+                    "--manifest",
+                    str(manifest_path),
+                    "--artifact",
+                    str(apk_v1),
+                    "--download-url",
+                    "https://github.com/example/gpa-planner/releases/download/v0.1.0/gpa-planner.apk",
+                    "--trust-tier",
+                    "community",
+                    "--repo-url",
+                    "https://github.com/example/gpa-planner",
+                    "--write-shard-root",
+                    str(reg_root),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            shard_file = reg_root / "manifests" / "ui" / "com.example.hita.ui.gpa_planner.json"
+            self.assertTrue(shard_file.is_file())
+            doc_v1 = json.loads(shard_file.read_text(encoding="utf-8"))
+            self.assertEqual("community", doc_v1["trustTier"])
+            self.assertEqual("https://github.com/example/gpa-planner", doc_v1["repo"])
+            # 模拟注册表已有策划字段（如 tags）
+            doc_v1["tags"] = ["community", "study"]
+            shard_file.write_text(json.dumps(doc_v1, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+            # 发布 0.2.0，验证保留 0.1.0 历史版本与 tags 元数据
+            community_manifest_v2 = dict(community_manifest, version="0.2.0")
+            manifest_path.write_text(json.dumps(community_manifest_v2, ensure_ascii=False), encoding="utf-8")
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    script,
+                    "--manifest",
+                    str(manifest_path),
+                    "--artifact",
+                    str(apk_v2),
+                    "--download-url",
+                    "https://github.com/example/gpa-planner/releases/download/v0.2.0/gpa-planner.apk",
+                    "--trust-tier",
+                    "community",
+                    "--repo-url",
+                    "https://github.com/example/gpa-planner",
+                    "--write-shard-root",
+                    str(reg_root),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            doc_v2 = json.loads(shard_file.read_text(encoding="utf-8"))
+            self.assertEqual("0.2.0", doc_v2["version"])
+            self.assertEqual(["0.2.0", "0.1.0"], [v["version"] for v in doc_v2["versions"]])
+            self.assertEqual(["community", "study"], doc_v2["tags"])
+
+            # 幂等重发 0.2.0 不应产生重复版本记录
+            merged_again = merge_shard_entry(doc_v2, build_registry_entry(
+                community_manifest_v2,
+                apk_v2,
+                "https://github.com/example/gpa-planner/releases/download/v0.2.0/gpa-planner.apk",
+                trust_tier="community",
+                repo_url="https://github.com/example/gpa-planner",
+            ))
+            self.assertEqual(["0.2.0", "0.1.0"], [v["version"] for v in merged_again["versions"]])
+
     def test_workflow_templates_are_valid_yaml(self) -> None:
-        for rel in (".github/workflows/ci.yml", ".github/workflows/release-plugins.yml"):
-            doc = yaml.safe_load((SCAFFOLD_ROOT / rel).read_text(encoding="utf-8"))
-            self.assertIsInstance(doc, dict)
-            self.assertIn("jobs", doc)
+        workflows_dir = SCAFFOLD_ROOT / ".github" / "workflows"
+        workflow_files = sorted(workflows_dir.glob("*.yml"))
+        self.assertGreaterEqual(len(workflow_files), 3)
+
+        loaded = {}
+        for wf in workflow_files:
+            doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
+            self.assertIsInstance(doc, dict, msg=f"{wf.name} must parse to a mapping")
+            self.assertIn("jobs", doc, msg=f"{wf.name} missing top-level jobs")
+            loaded[wf.name] = doc
+
+        self.assertIn("reusable-community-plugin-release.yml", loaded)
+        reusable = loaded["reusable-community-plugin-release.yml"]
+        on_block = reusable.get("on") or reusable.get(True)
+        self.assertIsInstance(on_block, dict)
+        self.assertIn("workflow_call", on_block)
+        inputs = on_block["workflow_call"]["inputs"]
+        for expected_input in ("plugin_type", "gradle_task", "dist_dir", "trust_tier"):
+            self.assertIn(expected_input, inputs)
+
+        release_wf = loaded["release-plugins.yml"]
+        sync_steps = release_wf["jobs"]["sync-registry-pr"]["steps"]
+        self.assertTrue(any(step.get("id") == "auth" for step in sync_steps))
 
 
 if __name__ == "__main__":
