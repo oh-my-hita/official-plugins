@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "com.stupidtree.hita.ui.next.today",
+  "type": "ui",
+  "name": "今日",
+  "version": "0.1.0",
+  "entryClass": "com.stupidtree.hita.ui.next.today.NextTodayUiPlugin",
+  "apiVersion": 15,
+  "requiresApi": 15,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.next.today"
+  ],
+  "provides": [
+    "hita.ui.next.today"
+  ],
+  "mainTabs": [
+    {
+      "id": "com.stupidtree.hita.ui.next.today",
+      "title": "今日",
+      "order": 0,
+      "capability": "hita.ui.next.today"
+    }
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.timetable",
+      "version": "^0.2.0",
+      "reason": "读取今日课程时间线与当前周次"
+    },
+    {
+      "capability": "hita.core.todo",
+      "version": "^0.1.0",
+      "optional": true,
+      "reason": "展示临近截止作业与实验提醒"
+    },
+    {
+      "capability": "hita.core.eas",
+      "version": "^0.3.0",
+      "optional": true,
+      "reason": "展示近期考试安排速览"
+    }
+  ]
+}
