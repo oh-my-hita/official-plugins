@@ -79,6 +79,46 @@ class ScaffoldTests(unittest.TestCase):
         docs_only = detect_changed_plugins(["README.md", "docs/guide.md"], self.plugins)
         self.assertEqual({"include": []}, to_github_matrix(docs_only))
 
+        # 改 settings.gradle 或 catalog/plugins-manifest.json -> 不触发全量 32 个既有插件无效重编
+        settings_only = detect_changed_plugins(
+            ["settings.gradle", "catalog/plugins-manifest.json"],
+            self.plugins,
+        )
+        self.assertEqual([], settings_only)
+
+        # 改 libs/next-design/** -> 仅触发 ui-next-* 插件，绝不触发既有复刻 ui-* 或 core/* 插件
+        next_lib_without_next_plugins = detect_changed_plugins(
+            ["libs/next-design/src/main/java/com/stupidtree/hita/ui/next/design/NextTheme.kt"],
+            self.plugins,
+        )
+        self.assertEqual([], [p["slug"] for p in next_lib_without_next_plugins])
+
+        synthetic_with_next = list(self.plugins) + [
+            {
+                "slug": "ui-next-today",
+                "dir": "ui/ui-next-today",
+                "gradleProject": ":ui-ui-next-today",
+                "type": "ui",
+                "gradleDistTask": "packageUiDist",
+                "artifactExt": ".apk",
+                "id": "com.stupidtree.hita.ui.next.today",
+            },
+            {
+                "slug": "ui-next-study",
+                "dir": "ui/ui-next-study",
+                "gradleProject": ":ui-ui-next-study",
+                "type": "ui",
+                "gradleDistTask": "packageUiDist",
+                "artifactExt": ".apk",
+                "id": "com.stupidtree.hita.ui.next.study",
+            },
+        ]
+        next_lib_hit = detect_changed_plugins(
+            ["libs/next-design/src/main/java/com/stupidtree/hita/ui/next/design/NextTheme.kt"],
+            synthetic_with_next,
+        )
+        self.assertEqual(["ui-next-today", "ui-next-study"], [p["slug"] for p in next_lib_hit])
+
     def test_migrate_commands_and_only_filter(self) -> None:
         catalog = {"plugins": self.plugins}
         selected = select_plugins(catalog, "timetable-core,ui-mudpig")

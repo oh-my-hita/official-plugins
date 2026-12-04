@@ -15,6 +15,7 @@ on:
     paths:
       - 'core/**'
       - 'ui/**'
+      - 'libs/**'
       - 'gradle/**'
       - 'catalog/plugins-manifest.json'
   workflow_dispatch:

@@ -6,7 +6,9 @@
 - 改动位于 `core/<slug>/` 或 `ui/<slug>/` -> 仅触发对应插件；
 - 改动 `gradle/official-dex-plugin.gradle` -> 触发全部 `dex` 插件；
 - 改动 `gradle/official-ui-plugin.gradle` -> 触发全部 `ui` 插件；
-- 改动根级 `settings.gradle` / `build.gradle` / `catalog/plugins-manifest.json` -> 触发全部插件；
+- 改动 `libs/next-design/` -> 仅触发 `ui-next-*` 原创整合包 UI 插件（不触发既有复刻插件）；
+- 改动根级 `build.gradle` / `gradle.properties` -> 触发全部插件；
+- 改动 `settings.gradle` / `catalog/plugins-manifest.json` / 文档 -> 由脚手架与共享库构建校验，不盲目重编全量既有插件；
 - 支持 `--only <slug>` 手动点发单个插件；
 - 仅改动文档或无关文件 -> 输出空 Matrix `{"include": []}`。
 """
@@ -47,7 +49,7 @@ def detect_changed_plugins(
 
     norm_files = [f.replace("\\", "/").lstrip("./") for f in changed_files if f.strip()]
     trigger_all = any(
-        f in {"settings.gradle", "build.gradle", "gradle.properties", "catalog/plugins-manifest.json"}
+        f in {"build.gradle", "gradle.properties"}
         for f in norm_files
     )
     if trigger_all:
@@ -55,14 +57,17 @@ def detect_changed_plugins(
 
     trigger_all_dex = "gradle/official-dex-plugin.gradle" in norm_files
     trigger_all_ui = "gradle/official-ui-plugin.gradle" in norm_files
+    trigger_next_ui = any(f.startswith("libs/next-design/") for f in norm_files)
 
     selected: List[Dict[str, Any]] = []
     seen = set()
     for p in plugins:
         prefix = p["dir"].rstrip("/") + "/"
+        is_next_ui = p["type"] == "ui" and p["slug"].startswith("ui-next-")
         hit = (
             (trigger_all_dex and p["type"] == "dex")
             or (trigger_all_ui and p["type"] == "ui")
+            or (trigger_next_ui and is_next_ui)
             or any(f.startswith(prefix) for f in norm_files)
         )
         if hit and p["slug"] not in seen:
