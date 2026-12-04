@@ -19,6 +19,18 @@ dependencyResolutionManagement {
 
 rootProject.name = "oh-my-hita-official-plugins"
 
+def libsBase = file('libs')
+if (libsBase.isDirectory()) {
+    libsBase.listFiles()
+        ?.findAll { it.isDirectory() && new File(it, 'build.gradle').isFile() }
+        ?.sort { it.name }
+        ?.each { dir ->
+            def projectPath = ":${dir.name}"
+            include projectPath
+            project(projectPath).projectDir = dir
+        }
+}
+
 ['core', 'ui'].each { groupDir ->
     def base = file(groupDir)
     if (!base.isDirectory()) return

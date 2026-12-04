@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.library'
+    id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'com.stupidtree.hita.ui.next.design'
+    compileSdk 36
+
+    defaultConfig {
+        minSdkVersion 23
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+
+// 共享视觉 Token 与 M3 原语库：Compose 与 plugin-sdk 严格保持 compileOnly，
+// 下游 ui-next-* 插件通过 implementation project(':next-design') 引用时仅打包轻量级主题与组件字节码。
+dependencies {
+    compileOnly 'io.github.kajimi16.ohmyhita:plugin-sdk:14'
+    compileOnly "androidx.compose.runtime:runtime:1.9.4"
+    compileOnly "androidx.compose.runtime:runtime-livedata:1.9.4"
+    compileOnly "androidx.compose.ui:ui:1.9.4"
+    compileOnly "androidx.compose.foundation:foundation:1.9.4"
+    compileOnly "androidx.compose.material3:material3:1.4.0"
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'io.github.kajimi16.ohmyhita:plugin-sdk:14'
+    testImplementation "androidx.compose.runtime:runtime:1.9.4"
+    testImplementation "androidx.compose.ui:ui:1.9.4"
+    testImplementation "androidx.compose.foundation:foundation:1.9.4"
+    testImplementation "androidx.compose.material3:material3:1.4.0"
+}
