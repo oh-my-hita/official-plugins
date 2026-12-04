@@ -752,6 +752,155 @@
       ],
       "sourceRepo": "kajimi16/OH-MY-HITA",
       "sourceBranch": "master"
+    },
+    {
+      "slug": "ui-next-today",
+      "dir": "ui/ui-next-today",
+      "gradleProject": ":ui-ui-next-today",
+      "id": "com.stupidtree.hita.ui.next.today",
+      "name": "今日",
+      "version": "0.1.0",
+      "type": "ui",
+      "requiresApi": 15,
+      "entryClass": "com.stupidtree.hita.ui.next.today.NextTodayUiPlugin",
+      "artifactExt": ".apk",
+      "gradleDistTask": "packageUiDist",
+      "composeVersion": "1.9.4",
+      "provides": [
+        "hita.ui.next.today"
+      ],
+      "dependencies": [
+        {
+          "capability": "hita.core.timetable",
+          "version": "^0.2.0",
+          "reason": "读取今日课程时间线与当前周次"
+        },
+        {
+          "capability": "hita.core.todo",
+          "version": "^0.1.0",
+          "optional": true,
+          "reason": "展示临近截止作业与实验提醒"
+        },
+        {
+          "capability": "hita.core.eas",
+          "version": "^0.3.0",
+          "optional": true,
+          "reason": "展示近期考试安排速览"
+        }
+      ],
+      "sourceRepo": "oh-my-hita/official-plugins",
+      "sourceBranch": "main"
+    },
+    {
+      "slug": "ui-next-timetable",
+      "dir": "ui/ui-next-timetable",
+      "gradleProject": ":ui-ui-next-timetable",
+      "id": "com.stupidtree.hita.ui.next.timetable",
+      "name": "现代周课表",
+      "version": "0.1.0",
+      "type": "ui",
+      "requiresApi": 15,
+      "entryClass": "com.stupidtree.hita.ui.next.timetable.NextTimetableUiPlugin",
+      "artifactExt": ".apk",
+      "gradleDistTask": "packageUiDist",
+      "composeVersion": "1.9.4",
+      "provides": [
+        "hita.ui.next.timetable"
+      ],
+      "dependencies": [
+        {
+          "capability": "hita.core.timetable",
+          "version": "^0.2.0",
+          "reason": "读取学期课表、节次时间轴与每周课程安排"
+        }
+      ],
+      "sourceRepo": "oh-my-hita/official-plugins",
+      "sourceBranch": "main"
+    },
+    {
+      "slug": "ui-next-study",
+      "dir": "ui/ui-next-study",
+      "gradleProject": ":ui-ui-next-study",
+      "id": "com.stupidtree.hita.ui.next.study",
+      "name": "学习",
+      "version": "0.1.0",
+      "type": "ui",
+      "requiresApi": 15,
+      "entryClass": "com.stupidtree.hita.ui.next.study.NextStudyUiPlugin",
+      "artifactExt": ".apk",
+      "gradleDistTask": "packageUiDist",
+      "composeVersion": "1.9.4",
+      "provides": [
+        "hita.ui.next.study"
+      ],
+      "dependencies": [
+        {
+          "capability": "hita.core.eas",
+          "version": "^0.3.0",
+          "reason": "查询成绩、培养方案与空教室等教务信息"
+        }
+      ],
+      "sourceRepo": "oh-my-hita/official-plugins",
+      "sourceBranch": "main"
+    },
+    {
+      "slug": "ui-next-todo",
+      "dir": "ui/ui-next-todo",
+      "gradleProject": ":ui-ui-next-todo",
+      "id": "com.stupidtree.hita.ui.next.todo",
+      "name": "作业与实验",
+      "version": "0.1.0",
+      "type": "ui",
+      "requiresApi": 15,
+      "entryClass": "com.stupidtree.hita.ui.next.todo.NextTodoUiPlugin",
+      "artifactExt": ".apk",
+      "gradleDistTask": "packageUiDist",
+      "composeVersion": "1.9.4",
+      "provides": [
+        "hita.ui.next.todo"
+      ],
+      "dependencies": [
+        {
+          "capability": "hita.core.todo",
+          "version": "^0.1.0",
+          "reason": "聚合 Grader 与 GeniusTA 作业及实验待办"
+        },
+        {
+          "capability": "hita.core.resource",
+          "version": "^0.1.0",
+          "optional": true,
+          "reason": "按作业课程关键词快捷检索课程资料"
+        }
+      ],
+      "sourceRepo": "oh-my-hita/official-plugins",
+      "sourceBranch": "main"
+    },
+    {
+      "slug": "ui-next-profile",
+      "dir": "ui/ui-next-profile",
+      "gradleProject": ":ui-ui-next-profile",
+      "id": "com.stupidtree.hita.ui.next.profile",
+      "name": "我的",
+      "version": "0.1.0",
+      "type": "ui",
+      "requiresApi": 15,
+      "entryClass": "com.stupidtree.hita.ui.next.profile.NextProfileUiPlugin",
+      "artifactExt": ".apk",
+      "gradleDistTask": "packageUiDist",
+      "composeVersion": "1.9.4",
+      "provides": [
+        "hita.ui.next.profile"
+      ],
+      "dependencies": [
+        {
+          "capability": "hita.core.user",
+          "version": "^0.1.0",
+          "optional": true,
+          "reason": "展示并编辑个人账号资料，未安装时仍可正常使用外观与主题中心"
+        }
+      ],
+      "sourceRepo": "oh-my-hita/official-plugins",
+      "sourceBranch": "main"
     }
   ]
 }
