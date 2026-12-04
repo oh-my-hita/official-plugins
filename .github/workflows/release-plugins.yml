@@ -1,12 +1,13 @@
 name: Release Changed Plugins to Registry v2
 
-# 在 oh-my-hita/official-plugins 中使用：复制为 .github/workflows/release-plugins.yml
-# 需在仓库 Secrets 配置 REGISTRY_PUSH_TOKEN（具备推送 oh-my-hita/registry 与创建 PR 权限的细粒度 PAT）。
+# 在 oh-my-hita/official-plugins 中使用：.github/workflows/release-plugins.yml
+# 可选配置仓库 Secret REGISTRY_PUSH_TOKEN（具备推送 oh-my-hita/registry 与创建 PR 权限的细粒度 PAT）。
 # 功能：
 # 1. 按 paths 过滤定位改动插件目录（core/* -> .dex，ui/* -> .apk），支持 workflow_dispatch 指定单插件；
 # 2. 为每个变更插件打包产物、校验 v2 清单（requiresApi >= 15 + dependencies）、计算 sha256；
-# 3. 在本仓发布独立 Tag Release（<slug>-v<version>）；
-# 4. 自动向 oh-my-hita/registry 更新 registry/index.json 并提起 PR。
+# 3. 在本仓发布独立 Tag Release（<slug>-v<version>）并上传分片清单 Artifact（manifests/{dex,ui}/<id>.json）；
+# 4. 若已配置 REGISTRY_PUSH_TOKEN，自动向 oh-my-hita/registry 写入分片清单、重建并校验索引后提起 PR；
+#    若未配置，则打印清晰的提示与手动提交指引，不影响发版任务绿灯。
 
 on:
   push:
@@ -83,7 +84,7 @@ jobs:
           chmod +x gradlew
           ./gradlew "${{ matrix.gradleProject }}:${{ matrix.gradleDistTask }}" --console=plain
 
-      - name: Validate v2 manifest & prepare release metadata
+      - name: Validate v2 manifest & prepare sharded release metadata
         id: meta
         run: |
           DIST_DIR=""
@@ -102,19 +103,25 @@ jobs:
           fi
           MANIFEST="$DIST_DIR/plugin.json"
           ARTIFACT="$DIST_DIR/${{ matrix.slug }}${{ matrix.artifactExt }}"
-          python3 scripts/prepare_release_entry.py --manifest "$MANIFEST" --verify-only
+          python3 scripts/prepare_release_entry.py --manifest "$MANIFEST" --verify-only --trust-tier official
+          SHARD_PATH=$(python3 scripts/prepare_release_entry.py --manifest "$MANIFEST" --shard-path)
           VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$MANIFEST")
           TAG="${{ matrix.slug }}-v${VERSION}"
           ASSET_NAME="${{ matrix.slug }}${{ matrix.artifactExt }}"
           URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${ASSET_NAME}"
+          REPO_URL="https://github.com/${{ github.repository }}"
           mkdir -p staged-entries
           python3 scripts/prepare_release_entry.py \
             --manifest "$MANIFEST" \
             --artifact "$ARTIFACT" \
-            --download-url "$URL" > "staged-entries/${{ matrix.slug }}.json"
+            --download-url "$URL" \
+            --trust-tier official \
+            --repo-url "$REPO_URL" \
+            --write-shard-root staged-entries
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
+          echo "shard_path=$SHARD_PATH" >> "$GITHUB_OUTPUT"
           echo "released=1" >> "$GITHUB_OUTPUT"
 
       - name: Publish per-plugin GitHub Release
@@ -132,61 +139,115 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: registry-entry-${{ matrix.slug }}
-          path: staged-entries/${{ matrix.slug }}.json
+          path: staged-entries
 
   sync-registry-pr:
     needs: [detect, build-and-release]
     if: always() && needs.build-and-release.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Check REGISTRY_PUSH_TOKEN availability
+        id: auth
+        env:
+          REGISTRY_PUSH_TOKEN: ${{ secrets.REGISTRY_PUSH_TOKEN }}
+        run: |
+          if [ -z "$REGISTRY_PUSH_TOKEN" ]; then
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Skip Registry PR Sync::未配置仓库 Secret REGISTRY_PUSH_TOKEN，已跳过自动向 oh-my-hita/registry 提 PR。分片清单已上传至 Workflow Artifacts（registry-entry-*），可下载后手动提交或配置 PAT 开启自动同步。"
+            cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          ### 跳过自动同步 `oh-my-hita/registry` PR
+
+          - **原因**：仓库 Secrets 中未配置 `REGISTRY_PUSH_TOKEN`。
+          - **状态**：本次插件构建与 GitHub Release 发布均已成功，分片清单已作为 Workflow Artifacts（`registry-entry-*`）上传，内含标准路径 `manifests/{dex,ui}/<plugin-id>.json`（已携带 `trustTier: "official"` 与真实 `sha256`）。
+          - **开启自动同步**：在 `oh-my-hita/official-plugins` 的 Settings -> Secrets and variables -> Actions 中添加 `REGISTRY_PUSH_TOKEN`（细粒度 PAT，授予 `oh-my-hita/registry` 的 **Contents: Read and write** 与 **Pull requests: Read and write** 权限）。
+          - **手动同步**：下载 `registry-entry-*` Artifact，将其中 `manifests/` 目录下的 JSON 文件复制到 `oh-my-hita/registry` 并提 PR 即可。
+          EOF
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.auth.outputs.has_token == 'true'
         with:
           path: official-plugins
 
       - uses: actions/checkout@v4
+        if: steps.auth.outputs.has_token == 'true'
         with:
           repository: oh-my-hita/registry
           token: ${{ secrets.REGISTRY_PUSH_TOKEN }}
           path: registry-repo
 
       - uses: actions/download-artifact@v4
+        if: steps.auth.outputs.has_token == 'true'
         with:
           pattern: registry-entry-*
           path: downloaded-entries
           merge-multiple: true
 
-      - name: Merge v2 entries into registry/index.json & open PR
+      - name: Sync sharded manifests, rebuild index & open PR
+        if: steps.auth.outputs.has_token == 'true'
         env:
           GH_TOKEN: ${{ secrets.REGISTRY_PUSH_TOKEN }}
         run: |
           python3 - <<'PY'
-          import glob, json, pathlib, sys
+          import json, pathlib, sys
           sys.path.insert(0, "official-plugins/scripts")
-          from prepare_release_entry import merge_into_registry_index
+          from prepare_release_entry import merge_into_registry_index, shard_rel_path, write_shard_file
 
-          index_path = pathlib.Path("registry-repo/registry/index.json")
-          data = json.loads(index_path.read_text(encoding="utf-8"))
-          for f in sorted(glob.glob("downloaded-entries/*.json")):
-              entry = json.loads(pathlib.Path(f).read_text(encoding="utf-8"))
-              data = merge_into_registry_index(data, entry)
-          index_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          registry_root = pathlib.Path("registry-repo")
+          entry_files = sorted(pathlib.Path("downloaded-entries").rglob("*.json"))
+          if not entry_files:
+              raise SystemExit("未找到任何待同步的分片清单 JSON")
+
+          has_build_index = (registry_root / "scripts" / "build_index.py").is_file()
+          updated_shards = []
+
+          for f in entry_files:
+              entry = json.loads(f.read_text(encoding="utf-8"))
+              write_shard_file(registry_root, entry)
+              rel = shard_rel_path(entry["type"], entry["id"])
+              updated_shards.append(rel)
+              print(f"Synced shard: {rel} (version={entry['version']}, trustTier={entry.get('trustTier')})")
+
+              # 兼容过渡期：若目标 registry 尚未合入 scripts/build_index.py，则同步更新 registry/index.json
+              if not has_build_index:
+                  index_path = registry_root / "registry" / "index.json"
+                  if index_path.is_file():
+                      index_data = json.loads(index_path.read_text(encoding="utf-8"))
+                      merged_index = merge_into_registry_index(index_data, entry)
+                      index_path.write_text(json.dumps(merged_index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          pathlib.Path("updated_shards.txt").write_text("\n".join(updated_shards) + "\n", encoding="utf-8")
           PY
 
           cd registry-repo
+          if [ -f "scripts/build_index.py" ]; then
+            python3 scripts/build_index.py
+          fi
+          if [ -f "scripts/verify_registry.py" ]; then
+            python3 scripts/verify_registry.py
+          fi
+
           git config user.name "oh-my-hita-bot"
           git config user.email "bot@oh-my-hita.local"
           BRANCH="sync/official-plugins-${{ github.run_id }}"
           git checkout -b "$BRANCH"
-          git add registry/index.json
+          git add manifests/
+          if [ -f "registry/index.json" ]; then
+            git add registry/index.json
+          fi
           if git diff --cached --quiet; then
-            echo "registry/index.json 无变更，跳过提 PR"
+            echo "分片清单与索引均无变更，跳过提 PR"
             exit 0
           fi
-          git commit -m "chore(registry): 同步 official-plugins 增量发版 (${{ github.sha }})"
+          git commit -m "chore(registry): 同步 official-plugins 分片发版 (${{ github.sha }})"
           git push -u origin "$BRANCH"
+
+          SHARD_LIST=$(sed 's/^/- `/' ../updated_shards.txt | sed 's/$/`/')
           gh pr create \
             --repo oh-my-hita/registry \
             --base main \
             --head "$BRANCH" \
-            --title "chore(registry): 同步官方插件增量更新 (v2)" \
-            --body "由 \`${{ github.repository }}\` 工作流自动生成，已携带 schema=2、dependencies 与真实 sha256。"
+            --title "chore(registry): 同步官方插件分片清单更新 (v2)" \
+            --body "$(printf '由 `%s` 工作流自动生成，已携带 `schema=2`、`trustTier="official"`、`dependencies` 与真实 `sha256`。\n\n更新的分片清单：\n%s\n' "${{ github.repository }}" "$SHARD_LIST")"

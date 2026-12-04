@@ -1,0 +1,376 @@
+name: Reusable Community Plugin Release
+
+# 供外部社区插件仓库通过 GitHub Reusable Workflow 一键构建、校验、发版并生成
+# oh-my-hita/registry 分片上架清单（manifests/{ui,dex}/<plugin-id>.json）：
+#
+#   uses: oh-my-hita/official-plugins/.github/workflows/reusable-community-plugin-release.yml@main
+#
+# 完整接入教程见 docs/community-plugin-publishing.md。
+
+on:
+  workflow_call:
+    inputs:
+      plugin_type:
+        description: "插件类型：ui（T2 Compose APK）或 dex（T1 纯逻辑 DEX）"
+        required: true
+        type: string
+      gradle_task:
+        description: "Gradle 打包任务（留空自动探测 :ui-plugin:packageUiDist / :plugin:packageDexDist）"
+        required: false
+        type: string
+        default: ""
+      dist_dir:
+        description: "产物输出目录（留空自动探测 ui-plugin/build/dist、plugin/build/dist、build/dist）"
+        required: false
+        type: string
+        default: ""
+      trust_tier:
+        description: "注册表信任等级（community 或 verified，默认 community）"
+        required: false
+        type: string
+        default: "community"
+      release_tag:
+        description: "可选：自定义 Release Tag（默认优先使用触发 Tag，否则 v<version>）"
+        required: false
+        type: string
+        default: ""
+      run_tests:
+        description: "打包前是否先运行对应模块的 testDebugUnitTest（默认 true）"
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      plugin_id:
+        description: "校验通过的插件 ID"
+        value: ${{ jobs.build-and-publish.outputs.plugin_id }}
+      version:
+        description: "插件版本号"
+        value: ${{ jobs.build-and-publish.outputs.version }}
+      release_tag:
+        description: "发布的 GitHub Release Tag"
+        value: ${{ jobs.build-and-publish.outputs.release_tag }}
+      download_url:
+        description: "发布产物的公开下载 URL"
+        value: ${{ jobs.build-and-publish.outputs.download_url }}
+      shard_path:
+        description: "待提交至 oh-my-hita/registry 的分片清单相对路径"
+        value: ${{ jobs.build-and-publish.outputs.shard_path }}
+      artifact_name:
+        description: "上传的分片清单 Workflow Artifact 名称"
+        value: ${{ jobs.build-and-publish.outputs.artifact_name }}
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      plugin_id: ${{ steps.meta.outputs.plugin_id }}
+      version: ${{ steps.meta.outputs.version }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      download_url: ${{ steps.meta.outputs.download_url }}
+      shard_path: ${{ steps.meta.outputs.shard_path }}
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate inputs & resolve Gradle task
+        id: cfg
+        env:
+          INPUT_PLUGIN_TYPE: ${{ inputs.plugin_type }}
+          INPUT_GRADLE_TASK: ${{ inputs.gradle_task }}
+          INPUT_TRUST_TIER: ${{ inputs.trust_tier }}
+          INPUT_RUN_TESTS: ${{ inputs.run_tests }}
+          CALLER_REPO: ${{ github.repository }}
+        run: |
+          case "$INPUT_PLUGIN_TYPE" in
+            ui)
+              ARTIFACT_EXT=".apk"
+              if [ -n "$INPUT_GRADLE_TASK" ]; then
+                GRADLE_TASK="$INPUT_GRADLE_TASK"
+              elif [ -f "ui-plugin/build.gradle" ] || [ -f "ui-plugin/build.gradle.kts" ]; then
+                GRADLE_TASK=":ui-plugin:packageUiDist"
+              else
+                GRADLE_TASK=":packageUiDist"
+              fi
+              ;;
+            dex)
+              ARTIFACT_EXT=".dex"
+              if [ -n "$INPUT_GRADLE_TASK" ]; then
+                GRADLE_TASK="$INPUT_GRADLE_TASK"
+              elif [ -f "plugin/build.gradle" ] || [ -f "plugin/build.gradle.kts" ]; then
+                GRADLE_TASK=":plugin:packageDexDist"
+              else
+                GRADLE_TASK=":packageDexDist"
+              fi
+              ;;
+            *)
+              echo "ERROR: plugin_type 仅支持 'ui' 或 'dex'，实际收到 '$INPUT_PLUGIN_TYPE'" >&2
+              exit 1
+              ;;
+          esac
+
+          case "$INPUT_TRUST_TIER" in
+            community|verified)
+              ;;
+            official)
+              case "$CALLER_REPO" in
+                oh-my-hita/*) ;;
+                *)
+                  echo "ERROR: 外部仓库不得使用 trust_tier='official'，请使用 'community'（或经审核后使用 'verified'）" >&2
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              echo "ERROR: trust_tier 仅支持 'community' 或 'verified'，实际收到 '$INPUT_TRUST_TIER'" >&2
+              exit 1
+              ;;
+          esac
+
+          TEST_TASK=""
+          if [ "$INPUT_RUN_TESTS" = "true" ]; then
+            if [[ "$GRADLE_TASK" == *:* ]]; then
+              PROJECT_PREFIX="${GRADLE_TASK%:*}"
+              if [ -n "$PROJECT_PREFIX" ]; then
+                TEST_TASK="${PROJECT_PREFIX}:testDebugUnitTest"
+              else
+                TEST_TASK=":testDebugUnitTest"
+              fi
+            else
+              TEST_TASK="testDebugUnitTest"
+            fi
+          fi
+
+          echo "artifact_ext=$ARTIFACT_EXT" >> "$GITHUB_OUTPUT"
+          echo "gradle_task=$GRADLE_TASK" >> "$GITHUB_OUTPUT"
+          echo "test_task=$TEST_TASK" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK 35/36 & Build Tools
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/platforms/android-36" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch OH-MY-HITA v2 manifest validator
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          mkdir -p .hita-tools
+          HELPER_REPO="oh-my-hita/official-plugins"
+          HELPER_REF="main"
+          if [[ "$WORKFLOW_REF" == *"/.github/workflows/"*"@"* ]]; then
+            CANDIDATE_REPO="${WORKFLOW_REF%%/.github/workflows/*}"
+            CANDIDATE_REF="${WORKFLOW_REF##*@}"
+            CANDIDATE_REF="${CANDIDATE_REF#refs/heads/}"
+            CANDIDATE_REF="${CANDIDATE_REF#refs/tags/}"
+            if [ -n "$CANDIDATE_REPO" ] && [ -n "$CANDIDATE_REF" ]; then
+              HELPER_REPO="$CANDIDATE_REPO"
+              HELPER_REF="$CANDIDATE_REF"
+            fi
+          fi
+          URL="https://raw.githubusercontent.com/${HELPER_REPO}/${HELPER_REF}/scripts/prepare_release_entry.py"
+          if ! curl -fsSL "$URL" -o .hita-tools/prepare_release_entry.py; then
+            echo "::warning::无法从 ${URL} 拉取校验脚本，回退至 oh-my-hita/official-plugins@main"
+            curl -fsSL "https://raw.githubusercontent.com/oh-my-hita/official-plugins/main/scripts/prepare_release_entry.py" \
+              -o .hita-tools/prepare_release_entry.py
+          fi
+
+      - name: Build plugin artifact
+        env:
+          GRADLE_TASK: ${{ steps.cfg.outputs.gradle_task }}
+          TEST_TASK: ${{ steps.cfg.outputs.test_task }}
+        run: |
+          if [ ! -f "./gradlew" ]; then
+            echo "ERROR: 仓库根目录未找到 ./gradlew，请确保包含 Gradle Wrapper" >&2
+            exit 1
+          fi
+          chmod +x gradlew
+          if [ -n "$TEST_TASK" ]; then
+            ./gradlew "$TEST_TASK" "$GRADLE_TASK" --console=plain
+          else
+            ./gradlew "$GRADLE_TASK" --console=plain
+          fi
+
+      - name: Validate v2 manifest, compute SHA-256 & generate registry shard
+        id: meta
+        env:
+          INPUT_PLUGIN_TYPE: ${{ inputs.plugin_type }}
+          INPUT_DIST_DIR: ${{ inputs.dist_dir }}
+          INPUT_TRUST_TIER: ${{ inputs.trust_tier }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          ARTIFACT_EXT: ${{ steps.cfg.outputs.artifact_ext }}
+          CALLER_REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          DIST_DIR=""
+          if [ -n "$INPUT_DIST_DIR" ]; then
+            if [ -f "$INPUT_DIST_DIR/plugin.json" ]; then
+              DIST_DIR="$INPUT_DIST_DIR"
+            else
+              echo "ERROR: 指定的 dist_dir='$INPUT_DIST_DIR' 下未找到 plugin.json" >&2
+              exit 1
+            fi
+          else
+            for candidate in "ui-plugin/build/dist" "plugin/build/dist" "build/dist"; do
+              if [ -f "$candidate/plugin.json" ]; then
+                DIST_DIR="$candidate"
+                break
+              fi
+            done
+          fi
+          if [ -z "$DIST_DIR" ]; then
+            echo "ERROR: 未在 ui-plugin/build/dist、plugin/build/dist 或 build/dist 下找到 plugin.json，请检查打包任务或传入 dist_dir" >&2
+            exit 1
+          fi
+
+          MANIFEST="$DIST_DIR/plugin.json"
+          shopt -s nullglob
+          MATCHES=("$DIST_DIR"/*"$ARTIFACT_EXT")
+          shopt -u nullglob
+          if [ "${#MATCHES[@]}" -ne 1 ]; then
+            echo "ERROR: 期望在 $DIST_DIR 下找到恰好 1 个 *${ARTIFACT_EXT} 产物，实际找到 ${#MATCHES[@]} 个" >&2
+            exit 1
+          fi
+          ARTIFACT="${MATCHES[0]}"
+
+          MANIFEST_TYPE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("type", ""))' "$MANIFEST")
+          if [ "$MANIFEST_TYPE" != "$INPUT_PLUGIN_TYPE" ]; then
+            echo "ERROR: plugin.json 中 type='$MANIFEST_TYPE' 与工作流参数 plugin_type='$INPUT_PLUGIN_TYPE' 不一致" >&2
+            exit 1
+          fi
+
+          python3 .hita-tools/prepare_release_entry.py \
+            --manifest "$MANIFEST" \
+            --verify-only \
+            --trust-tier "$INPUT_TRUST_TIER"
+
+          PLUGIN_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["id"])' "$MANIFEST")
+          VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$MANIFEST")
+          SHARD_PATH=$(python3 .hita-tools/prepare_release_entry.py --manifest "$MANIFEST" --shard-path --trust-tier "$INPUT_TRUST_TIER")
+
+          if [ -n "$INPUT_RELEASE_TAG" ]; then
+            TAG="$INPUT_RELEASE_TAG"
+          elif [ "$REF_TYPE" = "tag" ] && [ -n "$REF_NAME" ]; then
+            TAG="$REF_NAME"
+          else
+            TAG="v${VERSION}"
+          fi
+
+          ASSET_NAME="$(basename "$ARTIFACT")"
+          DOWNLOAD_URL="https://github.com/${CALLER_REPO}/releases/download/${TAG}/${ASSET_NAME}"
+          REPO_URL="https://github.com/${CALLER_REPO}"
+          ARTIFACT_NAME="registry-manifest-${PLUGIN_ID}"
+
+          mkdir -p registry-submission
+          python3 .hita-tools/prepare_release_entry.py \
+            --manifest "$MANIFEST" \
+            --artifact "$ARTIFACT" \
+            --download-url "$DOWNLOAD_URL" \
+            --trust-tier "$INPUT_TRUST_TIER" \
+            --repo-url "$REPO_URL" \
+            --write-shard-root registry-submission
+
+          echo "plugin_id=$PLUGIN_ID" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
+          echo "download_url=$DOWNLOAD_URL" >> "$GITHUB_OUTPUT"
+          echo "shard_path=$SHARD_PATH" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.release_tag }}
+          FILE: ${{ steps.meta.outputs.artifact }}
+          PLUGIN_ID: ${{ steps.meta.outputs.plugin_id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHARD_PATH: ${{ steps.meta.outputs.shard_path }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" \
+              --title "$TAG" \
+              --notes "发布插件 \`${PLUGIN_ID}\` v${VERSION}（OH-MY-HITA 注册表分片路径：\`${SHARD_PATH}\`）。"
+          fi
+
+      - name: Upload registry shard manifest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: registry-submission
+
+      - name: Print oh-my-hita/registry PR submission guide
+        env:
+          PLUGIN_ID: ${{ steps.meta.outputs.plugin_id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHARD_PATH: ${{ steps.meta.outputs.shard_path }}
+          DOWNLOAD_URL: ${{ steps.meta.outputs.download_url }}
+          ARTIFACT_NAME: ${{ steps.meta.outputs.artifact_name }}
+          TRUST_TIER: ${{ inputs.trust_tier }}
+        run: |
+          SHARD_FILE="registry-submission/${SHARD_PATH}"
+          BRANCH="plugin/${PLUGIN_ID}-v${VERSION}"
+          echo "=== OH-MY-HITA Registry 上架指引 ==="
+          echo "分片路径: ${SHARD_PATH}"
+          echo "产物地址: ${DOWNLOAD_URL}"
+          echo "Artifact: ${ARTIFACT_NAME}"
+          echo ""
+          echo "提交单文件 PR 命令示例："
+          echo "  gh repo fork oh-my-hita/registry --clone"
+          echo "  cd registry"
+          echo "  git checkout -b \"${BRANCH}\""
+          echo "  # 将下载的 ${ARTIFACT_NAME} 中的 ${SHARD_PATH} 复制到仓库对应路径"
+          echo "  git add \"${SHARD_PATH}\""
+          echo "  git commit -m \"feat(registry): add/update ${PLUGIN_ID} v${VERSION}\""
+          echo "  git push -u origin \"${BRANCH}\""
+          echo "  gh pr create --repo oh-my-hita/registry --base main --title \"feat(registry): ${PLUGIN_ID} v${VERSION}\" --body \"提交插件 ${PLUGIN_ID} v${VERSION}（trustTier=${TRUST_TIER}）\""
+
+          {
+            echo "## OH-MY-HITA 社区插件发版完成"
+            echo ""
+            echo "| 字段 | 值 |"
+            echo "| :--- | :--- |"
+            echo "| 插件 ID | \`${PLUGIN_ID}\` |"
+            echo "| 版本 | \`${VERSION}\` |"
+            echo "| 信任等级 | \`${TRUST_TIER}\` |"
+            echo "| 分片清单路径 | \`${SHARD_PATH}\` |"
+            echo "| 下载 URL | ${DOWNLOAD_URL} |"
+            echo "| 清单 Artifact | \`${ARTIFACT_NAME}\` |"
+            echo ""
+            echo "### 提交至 \`oh-my-hita/registry\`（只需 1 个分片文件）"
+            echo ""
+            echo '```bash'
+            echo "gh repo fork oh-my-hita/registry --clone"
+            echo "cd registry"
+            echo "git checkout -b \"${BRANCH}\""
+            echo "# 下载本 Run 的 Artifact「${ARTIFACT_NAME}」并解压覆盖到当前目录，得到 ${SHARD_PATH}"
+            echo "git add \"${SHARD_PATH}\""
+            echo "git commit -m \"feat(registry): publish ${PLUGIN_ID} v${VERSION}\""
+            echo "git push -u origin \"${BRANCH}\""
+            echo "gh pr create --repo oh-my-hita/registry --base main \\"
+            echo "  --title \"feat(registry): ${PLUGIN_ID} v${VERSION}\" \\"
+            echo "  --body \"新增/更新社区插件 \`${PLUGIN_ID}\` v${VERSION}（trustTier: \`${TRUST_TIER}\`）。\""
+            echo '```'
+            echo ""
+            echo "<details>"
+            echo "<summary>点击展开生成的分片清单 JSON（<code>${SHARD_PATH}</code>）</summary>"
+            echo ""
+            echo '```json'
+            cat "$SHARD_FILE"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
