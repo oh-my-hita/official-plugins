@@ -1,0 +1,32 @@
+{
+  "schema": 2,
+  "id": "com.stupidtree.hita.ui.next.study",
+  "type": "ui",
+  "name": "学习",
+  "version": "0.1.0",
+  "entryClass": "com.stupidtree.hita.ui.next.study.NextStudyUiPlugin",
+  "apiVersion": 15,
+  "requiresApi": 15,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.next.study"
+  ],
+  "provides": [
+    "hita.ui.next.study"
+  ],
+  "mainTabs": [
+    {
+      "id": "com.stupidtree.hita.ui.next.study",
+      "title": "学习",
+      "order": 2,
+      "capability": "hita.ui.next.study"
+    }
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.eas",
+      "version": "^0.3.0",
+      "reason": "查询成绩、培养方案与空教室等教务信息"
+    }
+  ]
+}
