@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+    id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'com.stupidtree.hita.ui.next.todo'
+    defaultConfig {
+        applicationId 'com.stupidtree.hita.ui.next.todo'
+        minSdkVersion 23
+        targetSdk 33
+        compileSdk 36
+        versionCode 1
+        versionName '0.1.0'
+    }
+    buildFeatures {
+        compose = true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+
+// 运行时界面插件：仅打包轻量 :next-design 原语与插件自身字节码；Compose 与 plugin-sdk 严格保持 compileOnly。
+dependencies {
+    implementation project(':next-design')
+
+    compileOnly 'io.github.kajimi16.ohmyhita:plugin-sdk:14'
+    compileOnly "androidx.compose.runtime:runtime:1.9.4"
+    compileOnly "androidx.compose.runtime:runtime-livedata:1.9.4"
+    compileOnly "androidx.compose.ui:ui:1.9.4"
+    compileOnly "androidx.compose.foundation:foundation:1.9.4"
+    compileOnly "androidx.compose.material3:material3:1.4.0"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'io.github.kajimi16.ohmyhita:plugin-sdk:14'
+    testImplementation "androidx.compose.runtime:runtime:1.9.4"
+}
