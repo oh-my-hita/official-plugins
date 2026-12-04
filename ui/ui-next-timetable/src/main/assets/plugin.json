@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "id": "com.stupidtree.hita.ui.next.timetable",
+  "type": "ui",
+  "name": "现代周课表",
+  "version": "0.1.0",
+  "entryClass": "com.stupidtree.hita.ui.next.timetable.NextTimetableUiPlugin",
+  "apiVersion": 15,
+  "requiresApi": 15,
+  "composeVersion": "1.9.4",
+  "capabilities": [
+    "hita.ui.next.timetable"
+  ],
+  "provides": [
+    "hita.ui.next.timetable"
+  ],
+  "mainTabs": [
+    {
+      "id": "com.stupidtree.hita.ui.next.timetable",
+      "title": "课表",
+      "order": 1,
+      "capability": "hita.ui.next.timetable"
+    }
+  ],
+  "dependencies": [
+    {
+      "capability": "hita.core.timetable",
+      "version": "^0.2.0",
+      "reason": "读取学期课表、节次时间轴与每周课程安排"
+    }
+  ],
+  "description": "OH-MY-HITA Next 原创现代周课表插件：支持手势切周、8 色矿物墨色课程块、重叠冲突标识、今日实时时间线与课程详情抽屉。"
+}
