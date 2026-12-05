@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "id": "com.stupidtree.hita.ui.next.life",
+  "type": "ui",
+  "name": "生活",
+  "version": "0.1.0",
+  "entryClass": "com.stupidtree.hita.ui.next.life.NextLifeUiPlugin",
+  "apiVersion": 15,
+  "requiresApi": 15,
+  "composeVersion": "1.9.4",
+  "description": "OH-MY-HITA Next 原创整合包「生活」：聚合大学城校园卡余额与账单、5 套宿舍水电费查询及大学城体育中心空场与门票只读速览。",
+  "capabilities": [
+    "hita.ui.next.life"
+  ],
+  "provides": [
+    "hita.ui.next.life"
+  ],
+  "mainTabs": [
+    {
+      "id": "com.stupidtree.hita.ui.next.life",
+      "title": "生活",
+      "order": 3,
+      "capability": "hita.ui.next.life"
+    }
+  ],
+  "dependencies": []
+}

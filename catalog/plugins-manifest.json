@@ -901,6 +901,26 @@
       ],
       "sourceRepo": "oh-my-hita/official-plugins",
       "sourceBranch": "main"
+    },
+    {
+      "slug": "ui-next-life",
+      "dir": "ui/ui-next-life",
+      "gradleProject": ":ui-ui-next-life",
+      "id": "com.stupidtree.hita.ui.next.life",
+      "name": "生活",
+      "version": "0.1.0",
+      "type": "ui",
+      "requiresApi": 15,
+      "entryClass": "com.stupidtree.hita.ui.next.life.NextLifeUiPlugin",
+      "artifactExt": ".apk",
+      "gradleDistTask": "packageUiDist",
+      "composeVersion": "1.9.4",
+      "provides": [
+        "hita.ui.next.life"
+      ],
+      "dependencies": [],
+      "sourceRepo": "oh-my-hita/official-plugins",
+      "sourceBranch": "main"
     }
   ]
 }
