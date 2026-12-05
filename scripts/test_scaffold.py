@@ -42,9 +42,9 @@ class ScaffoldTests(unittest.TestCase):
         dex_plugins = [p for p in self.plugins if p["type"] == "dex"]
         ui_plugins = [p for p in self.plugins if p["type"] == "ui"]
         self.assertEqual(7, len(dex_plugins))
-        self.assertEqual(30, len(ui_plugins))
-        self.assertEqual(37, len({p["slug"] for p in self.plugins}))
-        self.assertEqual(37, len({p["id"] for p in self.plugins}))
+        self.assertEqual(31, len(ui_plugins))
+        self.assertEqual(38, len({p["slug"] for p in self.plugins}))
+        self.assertEqual(38, len({p["id"] for p in self.plugins}))
 
         for p in self.plugins:
             v2_doc = build_v2_manifest_from_catalog(p)
@@ -52,7 +52,7 @@ class ScaffoldTests(unittest.TestCase):
 
         next_plugins = [p for p in self.plugins if p["slug"].startswith("ui-next-")]
         self.assertEqual(
-            ["ui-next-today", "ui-next-timetable", "ui-next-study", "ui-next-todo", "ui-next-profile"],
+            ["ui-next-today", "ui-next-timetable", "ui-next-study", "ui-next-todo", "ui-next-profile", "ui-next-life"],
             [p["slug"] for p in next_plugins],
         )
         for p in next_plugins:
@@ -87,29 +87,29 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual(7, len(shared_dex))
         self.assertTrue(all(p["type"] == "dex" for p in shared_dex))
 
-        # 改共享 ui gradle -> 只触发 30 个 ui 插件
+        # 改共享 ui gradle -> 只触发 31 个 ui 插件
         shared_ui = detect_changed_plugins(["gradle/official-ui-plugin.gradle"], self.plugins)
-        self.assertEqual(30, len(shared_ui))
+        self.assertEqual(31, len(shared_ui))
         self.assertTrue(all(p["type"] == "ui" for p in shared_ui))
 
         # 改文档 -> 返回空 matrix
         docs_only = detect_changed_plugins(["README.md", "docs/guide.md"], self.plugins)
         self.assertEqual({"include": []}, to_github_matrix(docs_only))
 
-        # 改 settings.gradle 或 catalog/plugins-manifest.json -> 不触发全量 37 个既有插件无效重编
+        # 改 settings.gradle 或 catalog/plugins-manifest.json -> 不触发全量既有插件无效重编
         settings_only = detect_changed_plugins(
             ["settings.gradle", "catalog/plugins-manifest.json"],
             self.plugins,
         )
         self.assertEqual([], settings_only)
 
-        # 改 libs/next-design/** -> 仅触发 5 个 ui-next-* 插件，绝不触发既有复刻 ui-* 或 core/* 插件
+        # 改 libs/next-design/** -> 仅触发 6 个 ui-next-* 插件，绝不触发既有复刻 ui-* 或 core/* 插件
         next_lib_hit = detect_changed_plugins(
             ["libs/next-design/src/main/java/com/stupidtree/hita/ui/next/design/NextTheme.kt"],
             self.plugins,
         )
         self.assertEqual(
-            ["ui-next-today", "ui-next-timetable", "ui-next-study", "ui-next-todo", "ui-next-profile"],
+            ["ui-next-today", "ui-next-timetable", "ui-next-study", "ui-next-todo", "ui-next-profile", "ui-next-life"],
             [p["slug"] for p in next_lib_hit],
         )
 
