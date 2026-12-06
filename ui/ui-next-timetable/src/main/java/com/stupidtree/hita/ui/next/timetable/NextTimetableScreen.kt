@@ -847,6 +847,7 @@ private fun WeekGridPage(
                                         modifier = Modifier.align(Alignment.TopEnd)
                                             .offset(y = (y - 9.dp).coerceIn(0.dp, (totalGridHeight - 18.dp).coerceAtLeast(0.dp)))
                                             .height(18.dp)
+                                            .semantics { contentDescription = "当前时间 ${visibleIndicator.timeLabel}" }
                                             .clip(NextDesign.shapes.pill)
                                             .background(colors.primary)
                                             .padding(horizontal = 4.dp, vertical = 2.dp),
@@ -1190,8 +1191,9 @@ private fun rememberLiveClockMillis(): State<Long> {
     val state = remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(60_000L)
-            state.longValue = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            state.longValue = now
+            delay(60_000L - Math.floorMod(now, 60_000L))
         }
     }
     return state
