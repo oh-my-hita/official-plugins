@@ -939,7 +939,7 @@ fun NextBottomSheetHeader(
             }
 
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Row(
