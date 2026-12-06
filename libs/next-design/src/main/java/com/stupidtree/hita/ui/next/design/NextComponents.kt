@@ -91,7 +91,7 @@ fun NextEditorialHeader(
             leadingAction()
         }
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = true),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (!eyebrow.isNullOrBlank()) {
@@ -293,7 +293,7 @@ fun NextSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = true),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.dp8),
         ) {
@@ -513,7 +513,7 @@ fun NextSegmentedTabs(
             val selected = index == selectedIndex
             Surface(
                 onClick = { onSelect(index) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 shape = shapes.chip,
                 color = if (selected) colors.surface else Color.Transparent,
                 contentColor = if (selected) colors.inkPrimary else colors.inkSecondary,
@@ -739,7 +739,7 @@ fun NextErrorBanner(
                     .background(toneColors.accent),
             )
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
