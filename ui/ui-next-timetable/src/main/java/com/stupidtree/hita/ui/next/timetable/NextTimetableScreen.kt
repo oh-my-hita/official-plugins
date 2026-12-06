@@ -887,7 +887,7 @@ private fun WeekGridPage(
                                                 .offset(y = rowHeight * (gap.first - 1))
                                                 .height(rowHeight * (gap.last - gap.first + 1))
                                                 .semantics {
-                                                    contentDescription = "$weekdayLabel第${gap.first}至${gap.last}节空档"
+                                                    contentDescription = "${weekdayLabel}第${gap.first}至${gap.last}节空档"
                                                 }
                                                 .clickable(onClickLabel = "查找空教室") {
                                                     onFreePeriodClick(weekdayLabel, gap)
