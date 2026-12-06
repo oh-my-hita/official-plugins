@@ -24,7 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import com.stupidtree.hita.api.HostUiService
+import com.stupidtree.hita.api.RuntimeUiService
 import com.stupidtree.hita.api.TimetableService
 import com.stupidtree.hita.ui.next.design.NextDesign
 import com.stupidtree.hita.ui.next.design.NextEmptyState
@@ -70,7 +77,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val TIME_RAIL_WIDTH: Dp = 44.dp
-private val PERIOD_ROW_HEIGHT: Dp = 64.dp
 private val COURSE_BLOCK_CORNER: Dp = 10.dp
 
 internal data class ObservedLiveData<T>(
@@ -113,6 +119,8 @@ private sealed interface WeekLoadState {
 internal fun NextTimetableScreen(
     timetableService: TimetableService?,
     hostUiService: HostUiService?,
+    runtimeUiService: RuntimeUiService?,
+    hasClassroomService: () -> Boolean,
 ) {
     val context = LocalContext.current
     val spacing = NextDesign.spacing
@@ -195,6 +203,8 @@ internal fun NextTimetableScreen(
         ActiveTimetableContent(
             timetableService = timetableService,
             hostUiService = hostUiService,
+            runtimeUiService = runtimeUiService,
+            hasClassroomService = hasClassroomService,
             activeTimetable = activeTimetable,
             allTimetables = timetables.ifEmpty { listOf(activeTimetable) },
             refreshVersion = refreshVersion,
@@ -208,6 +218,8 @@ internal fun NextTimetableScreen(
 private fun ActiveTimetableContent(
     timetableService: TimetableService,
     hostUiService: HostUiService?,
+    runtimeUiService: RuntimeUiService?,
+    hasClassroomService: () -> Boolean,
     activeTimetable: Timetable,
     allTimetables: List<Timetable>,
     refreshVersion: Int,
@@ -277,6 +289,16 @@ private fun ActiveTimetableContent(
     var showWeekPicker by remember { mutableStateOf(false) }
     var showTimetableSwitcher by remember { mutableStateOf(false) }
     var inspectedBlock by remember { mutableStateOf<TimetableSlotBlock?>(null) }
+    val densityPrefs = remember(context) {
+        val prefs = context.getSharedPreferences("hita_next_timetable", android.content.Context.MODE_PRIVATE)
+        TimetableDensityPreference(
+            readValue = { prefs.getString("grid_density", null) },
+            writeValue = { prefs.edit().putString("grid_density", it).apply() },
+        )
+    }
+    var gridDensity by remember(densityPrefs) { mutableStateOf(densityPrefs.read()) }
+    var selectedGap by remember(activeTimetable.id, selectedWeek) { mutableStateOf<String?>(null) }
+    var classroomUnavailable by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TimetableTopControlBar(
@@ -288,6 +310,11 @@ private fun ActiveTimetableContent(
             eventCount = selectedGrid?.totalEventCount,
             hasWeekendEvents = selectedGrid?.hasWeekendEvents == true,
             showWeekend = showWeekend,
+            gridDensity = gridDensity,
+            onDensityChange = {
+                densityPrefs.write(it)
+                gridDensity = it
+            },
             onOpenWeekPicker = { showWeekPicker = true },
             onJumpToCurrentWeek = {
                 coroutineScope.launch {
@@ -364,7 +391,13 @@ private fun ActiveTimetableContent(
                 state = pageState,
                 showWeekend = pageShowWeekend,
                 todayIndicator = todayIndicator,
-                isCurrentWeek = pageWeek == currentWeek,
+                isCurrentWeek = pageWindow.todayDayOfWeek != null,
+                gridDensity = gridDensity,
+                onFreePeriodClick = { day, gap ->
+                    val first = periodSlots[gap.first - 1]
+                    val last = periodSlots[gap.last - 1]
+                    selectedGap = "第 $pageWeek 周 · $day · ${first.startLabel}–${last.endLabel}"
+                },
                 onBlockClick = { block -> inspectedBlock = block },
                 onRetry = {
                     weekCache.remove(pageWeek)
@@ -407,6 +440,41 @@ private fun ActiveTimetableContent(
         )
     }
 
+    selectedGap?.let { gap ->
+        val available = canOpenClassroomPlugin(runtimeUiService, hasClassroomService)
+        AlertDialog(
+            onDismissRequest = { selectedGap = null },
+            title = { Text("查找空教室") },
+            text = {
+                Text(
+                    if (available) "$gap\n打开「学习」，选择「空教室」查询。"
+                    else "$gap\n请在插件市场安装或启用「学习」及其教务核心。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedGap = null
+                    val opened = if (available) {
+                        runCatching { runtimeUiService?.open(context, STUDY_UI_CAPABILITY) == true }
+                            .getOrDefault(false)
+                    } else {
+                        openTimetablePluginMarket(context)
+                    }
+                    if (!opened) classroomUnavailable = true
+                }) { Text(if (available) "打开学习" else "前往插件市场") }
+            },
+            dismissButton = { TextButton(onClick = { selectedGap = null }) { Text("取消") } },
+        )
+    }
+    if (classroomUnavailable) {
+        AlertDialog(
+            onDismissRequest = { classroomUnavailable = false },
+            title = { Text("未能打开空教室查询") },
+            text = { Text("请从宿主插件市场检查「学习」及其教务核心是否已安装并启用。") },
+            confirmButton = { TextButton(onClick = { classroomUnavailable = false }) { Text("知道了") } },
+        )
+    }
+
     val activeBlock = inspectedBlock
     if (activeBlock != null) {
         CourseDetailBottomSheet(
@@ -434,6 +502,8 @@ private fun TimetableTopControlBar(
     eventCount: Int?,
     hasWeekendEvents: Boolean,
     showWeekend: Boolean,
+    gridDensity: TimetableDensity,
+    onDensityChange: (TimetableDensity) -> Unit,
     onOpenWeekPicker: () -> Unit,
     onJumpToCurrentWeek: () -> Unit,
     onOpenTimetableSwitcher: () -> Unit,
@@ -444,6 +514,7 @@ private fun TimetableTopControlBar(
     val spacing = NextDesign.spacing
     val shapes = NextDesign.shapes
     val typo = NextDesign.typography
+    var densityMenuOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -526,6 +597,32 @@ private fun TimetableTopControlBar(
                             color = colors.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                         )
+                    }
+                }
+                Box {
+                    Surface(
+                        onClick = { densityMenuOpen = true },
+                        shape = shapes.chip,
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.hairlineBorder),
+                    ) {
+                        Text(
+                            text = "${gridDensity.label} ▾",
+                            style = typo.badgeLabel,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        )
+                    }
+                    DropdownMenu(expanded = densityMenuOpen, onDismissRequest = { densityMenuOpen = false }) {
+                        TimetableDensity.entries.forEach { density ->
+                            DropdownMenuItem(
+                                text = { Text(if (density == gridDensity) "${density.label} ✓" else density.label) },
+                                onClick = {
+                                    onDensityChange(density)
+                                    densityMenuOpen = false
+                                },
+                            )
+                        }
                     }
                 }
                 Surface(
@@ -617,6 +714,8 @@ private fun WeekGridPage(
     showWeekend: Boolean,
     todayIndicator: TodayIndicatorPosition?,
     isCurrentWeek: Boolean,
+    gridDensity: TimetableDensity,
+    onFreePeriodClick: (String, IntRange) -> Unit,
     onBlockClick: (TimetableSlotBlock) -> Unit,
     onRetry: () -> Unit,
     onJumpToCurrentWeek: () -> Unit,
@@ -663,7 +762,11 @@ private fun WeekGridPage(
             is WeekLoadState.Ready -> {
                 val grid = state.grid
                 val scrollState = rememberScrollState()
-                val totalGridHeight = PERIOD_ROW_HEIGHT * periodSlots.size
+                val rowHeight = gridDensity.rowHeightDp.dp
+                val totalGridHeight = rowHeight * periodSlots.size
+                val visibleIndicator = todayIndicator?.takeIf { indicator ->
+                    visibleDays.any { it.dayOfWeek == indicator.dayOfWeek }
+                }
 
                 Column(
                     modifier = Modifier
@@ -718,7 +821,7 @@ private fun WeekGridPage(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(PERIOD_ROW_HEIGHT),
+                                        .height(rowHeight),
                                 ) {
                                     val isSectionBreak = slot.period == 4 || slot.period == 8
                                     HorizontalDivider(
@@ -732,10 +835,29 @@ private fun WeekGridPage(
 
                         // 主体列：左侧节次时间轴 + 5/7 日课程列
                         Row(modifier = Modifier.fillMaxSize()) {
-                            PeriodTimeRail(periodSlots = periodSlots)
+                            Box(Modifier.width(TIME_RAIL_WIDTH).fillMaxHeight()) {
+                                PeriodTimeRail(periodSlots = periodSlots, density = gridDensity)
+                                if (visibleIndicator != null) {
+                                    val y = rowHeight * visibleIndicator.rowFraction
+                                    Text(
+                                        text = visibleIndicator.timeLabel,
+                                        style = NextDesign.typography.timeCode.copy(fontSize = 9.sp, lineHeight = 12.sp),
+                                        color = colors.onPrimary,
+                                        maxLines = 1,
+                                        modifier = Modifier.align(Alignment.TopEnd)
+                                            .offset(y = (y - 9.dp).coerceIn(0.dp, (totalGridHeight - 18.dp).coerceAtLeast(0.dp)))
+                                            .height(18.dp)
+                                            .semantics { contentDescription = "当前时间 ${visibleIndicator.timeLabel}" }
+                                            .clip(NextDesign.shapes.pill)
+                                            .background(colors.primary)
+                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
 
                             visibleDays.forEach { dayHeader ->
                                 val dayBlocks = grid.blocksByDay[dayHeader.dayOfWeek].orEmpty()
+                                val weekdayLabel = "周" + dayHeader.shortLabel.removePrefix("周")
                                 val todayTint = if (dayHeader.isToday) {
                                     colors.primary.copy(alpha = if (colors.isDark) 0.07f else 0.035f)
                                 } else {
@@ -757,12 +879,30 @@ private fun WeekGridPage(
                                             .background(colors.divider.copy(alpha = 0.7f)),
                                     )
 
+                                    val gaps = remember(dayBlocks, periodSlots.size) {
+                                        findFreePeriodRanges(periodSlots.size, dayBlocks.map { it.startPeriod..it.endPeriod })
+                                    }
+                                    gaps.forEach { gap ->
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth()
+                                                .offset(y = rowHeight * (gap.first - 1))
+                                                .height(rowHeight * (gap.last - gap.first + 1))
+                                                .semantics {
+                                                    contentDescription = "${weekdayLabel}第${gap.first}至${gap.last}节空档"
+                                                }
+                                                .clickable(onClickLabel = "查找空教室") {
+                                                    onFreePeriodClick(weekdayLabel, gap)
+                                                },
+                                        )
+                                    }
+
                                     dayBlocks.forEach { block ->
-                                        val topOffset = PERIOD_ROW_HEIGHT * (block.startPeriod - 1)
-                                        val blockHeight = PERIOD_ROW_HEIGHT * block.spanLength
+                                        val topOffset = rowHeight * (block.startPeriod - 1)
+                                        val blockHeight = rowHeight * block.spanLength
                                         CourseSlotBlockCard(
                                             block = block,
                                             compactColumns = showWeekend,
+                                            compactRows = gridDensity == TimetableDensity.COMPACT,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .offset(y = topOffset)
@@ -772,12 +912,12 @@ private fun WeekGridPage(
                                         )
                                     }
 
-                                    if (todayIndicator != null && todayIndicator.dayOfWeek == dayHeader.dayOfWeek) {
-                                        val indicatorY = PERIOD_ROW_HEIGHT * todayIndicator.rowFraction
+                                    if (visibleIndicator != null && visibleIndicator.dayOfWeek == dayHeader.dayOfWeek) {
+                                        val indicatorY = rowHeight * visibleIndicator.rowFraction
                                         TodayTimeIndicatorLine(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .offset(y = (indicatorY - 4.dp).coerceAtLeast(0.dp)),
+                                                .offset(y = (indicatorY - 4.dp).coerceIn(0.dp, (totalGridHeight - 8.dp).coerceAtLeast(0.dp))),
                                         )
                                     }
                                 }
@@ -856,7 +996,8 @@ private fun DayHeaderStrip(
 }
 
 @Composable
-private fun PeriodTimeRail(periodSlots: List<PeriodSlot>) {
+private fun PeriodTimeRail(periodSlots: List<PeriodSlot>, density: TimetableDensity) {
+    val rowHeight = density.rowHeightDp.dp
     val colors = NextDesign.colors
     val typo = NextDesign.typography
 
@@ -869,7 +1010,7 @@ private fun PeriodTimeRail(periodSlots: List<PeriodSlot>) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(PERIOD_ROW_HEIGHT)
+                    .height(rowHeight)
                     .padding(horizontal = 2.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -888,7 +1029,7 @@ private fun PeriodTimeRail(periodSlots: List<PeriodSlot>) {
                     color = colors.inkMuted,
                     maxLines = 1,
                 )
-                Text(
+                if (density == TimetableDensity.COMFORTABLE) Text(
                     text = slot.endLabel,
                     style = typo.timeCode.copy(fontSize = 9.sp, lineHeight = 11.sp),
                     color = colors.inkMuted.copy(alpha = 0.75f),
@@ -903,6 +1044,7 @@ private fun PeriodTimeRail(periodSlots: List<PeriodSlot>) {
 private fun CourseSlotBlockCard(
     block: TimetableSlotBlock,
     compactColumns: Boolean,
+    compactRows: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -915,6 +1057,7 @@ private fun CourseSlotBlockCard(
     val titleSize = if (compactColumns) 11.sp else 12.sp
     val placeSize = if (compactColumns) 9.5.sp else 10.5.sp
     val titleMaxLines = when {
+        compactRows && block.spanLength == 1 -> 1
         block.spanLength >= 3 -> 4
         block.spanLength == 2 -> 3
         else -> 2
@@ -1048,8 +1191,9 @@ private fun rememberLiveClockMillis(): State<Long> {
     val state = remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(60_000L)
-            state.longValue = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            state.longValue = now
+            delay(60_000L - now % 60_000L)
         }
     }
     return state
