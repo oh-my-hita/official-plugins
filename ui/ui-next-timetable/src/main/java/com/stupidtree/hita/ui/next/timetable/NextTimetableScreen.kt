@@ -1193,7 +1193,7 @@ private fun rememberLiveClockMillis(): State<Long> {
         while (true) {
             val now = System.currentTimeMillis()
             state.longValue = now
-            delay(60_000L - Math.floorMod(now, 60_000L))
+            delay(60_000L - now % 60_000L)
         }
     }
     return state
