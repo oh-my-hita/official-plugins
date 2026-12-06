@@ -4,7 +4,9 @@ import android.content.Context
 import android.view.View
 import androidx.compose.ui.platform.ComposeView
 import com.stupidtree.hita.api.ComposeUiPlugin
+import com.stupidtree.hita.api.EmptyClassroomService
 import com.stupidtree.hita.api.HostUiService
+import com.stupidtree.hita.api.RuntimeUiService
 import com.stupidtree.hita.api.PluginUiHost
 import com.stupidtree.hita.api.TimetableService
 import com.stupidtree.hita.ui.next.design.NextTheme
@@ -28,6 +30,10 @@ class NextTimetableUiPlugin : ComposeUiPlugin {
                 NextTimetableScreen(
                     timetableService = timetableService,
                     hostUiService = hostUiService,
+                    runtimeUiService = runCatching { host.service(RuntimeUiService.KEY) }.getOrNull(),
+                    hasClassroomService = {
+                        runCatching { host.service(EmptyClassroomService.KEY) != null }.getOrDefault(false)
+                    },
                 )
             }
         }
