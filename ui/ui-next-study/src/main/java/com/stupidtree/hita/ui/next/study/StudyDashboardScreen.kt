@@ -59,6 +59,7 @@ import com.stupidtree.component.data.DataState
 import com.stupidtree.hita.api.EasAccountService
 import com.stupidtree.hita.api.EasAuthService
 import com.stupidtree.hita.api.EmptyClassroomService
+import com.stupidtree.hita.api.ExamService
 import com.stupidtree.hita.api.HostUiService
 import com.stupidtree.hita.api.PluginUiHost
 import com.stupidtree.hita.api.RuntimeUiService
@@ -85,6 +86,7 @@ internal fun StudyDashboardScreen(host: PluginUiHost) {
 
     val authService = remember(host) { runCatching { host.service(EasAuthService.KEY) }.getOrNull() }
     val accountService = remember(host) { runCatching { host.service(EasAccountService.KEY) }.getOrNull() }
+    val examService = remember(host) { runCatching { host.service(ExamService.KEY) }.getOrNull() }
     val scoreService = remember(host) { runCatching { host.service(ScoreService.KEY) }.getOrNull() }
     val trainingService = remember(host) { runCatching { host.service(TrainingPlanService.KEY) }.getOrNull() }
     val classroomService = remember(host) { runCatching { host.service(EmptyClassroomService.KEY) }.getOrNull() }
@@ -226,10 +228,11 @@ internal fun StudyDashboardScreen(host: PluginUiHost) {
 
                 Spacer(modifier = Modifier.height(spacing.dp12))
 
-                Box(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f, fill = true)) {
                     when (selectedTab) {
                         0 -> StudyScoresSection(
                             scoreService = scoreService,
+                            examService = examService,
                             hostUiService = hostUiService,
                             refreshNonce = globalRefreshNonce,
                             onAuthExpired = { expired ->
@@ -434,7 +437,7 @@ private fun EasCompactAccountStrip(
                     .background(colors.successTone.accent),
             )
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
@@ -568,7 +571,7 @@ private fun EasLoginGuidanceView(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
@@ -670,7 +673,7 @@ private fun EasLoginGuidanceView(
                             containerColor = colors.primary,
                             contentColor = colors.onPrimary,
                         ),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = true),
                     ) {
                         if (isSubmitting) {
                             CircularProgressIndicator(
@@ -737,7 +740,7 @@ private fun EasLoginGuidanceView(
                         text = "若需通过 Web 教务扫码/统一认证，可前往宿主导入页完成连接后点「刷新」",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = true),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

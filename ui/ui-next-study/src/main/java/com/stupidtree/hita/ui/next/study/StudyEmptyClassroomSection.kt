@@ -315,11 +315,11 @@ internal fun StudyEmptyClassroomSection(
                                 ClassroomGridTile(
                                     item = available,
                                     onClick = { detailRoom = available },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f, fill = true),
                                 )
                             }
                             if (rowRooms.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
+                                Spacer(modifier = Modifier.weight(1f, fill = true))
                             }
                         }
                     }
@@ -382,7 +382,7 @@ private fun ClassroomGridTile(
                 color = colors.inkPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
             )
             NextPillBadge(
                 label = "空闲",
@@ -483,7 +483,7 @@ private fun ClassroomDetailBottomSheet(
                             val tone = if (occupied) colors.dangerTone else colors.successTone
                             Column(
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .weight(1f, fill = true)
                                     .clip(shapes.chip)
                                     .background(tone.container)
                                     .border(1.dp, tone.border, shapes.chip)

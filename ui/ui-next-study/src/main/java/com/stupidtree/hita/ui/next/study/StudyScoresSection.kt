@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stupidtree.component.data.DataState
+import com.stupidtree.hita.api.ExamService
 import com.stupidtree.hita.api.HostUiService
 import com.stupidtree.hita.api.ScoreEntry
 import com.stupidtree.hita.api.ScoreReport
@@ -68,6 +69,7 @@ import java.util.Locale
 @Composable
 internal fun StudyScoresSection(
     scoreService: ScoreService?,
+    examService: ExamService?,
     hostUiService: HostUiService?,
     refreshNonce: Int,
     onAuthExpired: (Boolean) -> Unit,
@@ -90,6 +92,9 @@ internal fun StudyScoresSection(
         return
     }
 
+    val upcomingExams = rememberStudyExams(examService, refreshNonce)
+    var trendExpanded by remember { mutableStateOf(false) }
+    var trendRetry by remember { mutableIntStateOf(0) }
     var localRetryNonce by remember { mutableIntStateOf(0) }
     var selectedTerm by remember { mutableStateOf<TermItem?>(null) }
     var includeResit by remember { mutableStateOf(false) }
@@ -102,6 +107,10 @@ internal fun StudyScoresSection(
     val terms = remember(termsState) {
         if (termsState?.state == DataState.STATE.SUCCESS) termsState?.data.orEmpty() else emptyList()
     }
+    val trendTerms = remember(terms) { recentTrendTerms(terms) }
+    val trend = if (trendExpanded && trendTerms.isNotEmpty()) {
+        rememberStudyTrend(scoreService, trendTerms, includeResit, refreshNonce, trendRetry, onAuthExpired)
+    } else StudyTrendState()
     val activeTerm = remember(terms, selectedTerm) { resolveTargetTerm(terms, selectedTerm) }
 
     LaunchedEffect(terms) {
@@ -142,6 +151,9 @@ internal fun StudyScoresSection(
         ),
         verticalArrangement = Arrangement.spacedBy(spacing.itemGap),
     ) {
+        if (upcomingExams.isNotEmpty()) {
+            item(key = "upcoming_exams") { StudyExamCard(upcomingExams) }
+        }
         if (terms.isNotEmpty()) {
             item(key = "term_selector") {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.dp8)) {
@@ -178,6 +190,11 @@ internal fun StudyScoresSection(
             }
         }
 
+        if (trendTerms.isNotEmpty()) {
+            item(key = "study_trend") {
+                StudyTrendCard(trendExpanded, trend, { trendExpanded = !trendExpanded }, { trendRetry++ })
+            }
+        }
         when {
             isTermsLoading -> {
                 item(key = "terms_loading") {
@@ -397,7 +414,7 @@ private fun ScoreHeroSummaryCard(
                     unit = if (summary.displayGpa != "-") "/ 4.0" else null,
                     caption = if (summary.officialRank != "-") "排名 ${summary.officialRank}" else "学分加权绩点",
                     tone = NextTone.PRIMARY,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
                 NextKpiStatTile(
                     label = "加权均分",
@@ -405,7 +422,7 @@ private fun ScoreHeroSummaryCard(
                     unit = if (summary.weightedAverage != "-") "分" else null,
                     caption = if (summary.totalCredits > 0) "按学分加权" else "算术平均",
                     tone = NextTone.SUCCESS,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
             }
             Row(
@@ -418,7 +435,7 @@ private fun ScoreHeroSummaryCard(
                     unit = if (summary.courseCount > 0) "学分" else null,
                     caption = if (summary.failedCount > 0) "通过 ${summary.passedCredits} 学分" else "全部计入修读",
                     tone = NextTone.PRIMARY,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
                 NextKpiStatTile(
                     label = "通过门数",
@@ -426,7 +443,7 @@ private fun ScoreHeroSummaryCard(
                     unit = if (summary.courseCount > 0) "门" else null,
                     caption = if (summary.failedCount == 0 && summary.courseCount > 0) "全部通过" else "≥ 60 分为通过",
                     tone = if (summary.failedCount > 0) NextTone.WARNING else NextTone.SUCCESS,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
             }
 
@@ -459,7 +476,7 @@ private fun ScoreTierDistributionBar(summary: StudyScoreSummary) {
                     val weight = count.toFloat() / total.toFloat()
                     Box(
                         modifier = Modifier
-                            .weight(weight)
+                            .weight(weight, fill = true)
                             .height(8.dp)
                             .background(colors.toneFor(tier.tone).accent),
                     )
@@ -533,7 +550,7 @@ private fun ScoreCourseRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = true),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
@@ -634,21 +651,21 @@ private fun ScoreDetailBottomSheet(
                     value = entry.score.toString(),
                     unit = "分",
                     tone = tier.tone,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
                 NextKpiStatTile(
                     label = "课程学分",
                     value = entry.credits.toString(),
                     unit = "学分",
                     tone = NextTone.PRIMARY,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
                 NextKpiStatTile(
                     label = "参考绩点",
                     value = String.format(Locale.US, "%.1f", gpaPoint),
                     unit = "/ 4.0",
                     tone = tier.tone,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
             }
 
