@@ -345,21 +345,21 @@ private fun TrainingPlanHeroCard(summary: TrainingPlanSummary) {
                     value = formatCredits(summary.earnedCredits),
                     unit = "分",
                     tone = NextTone.SUCCESS,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
                 NextKpiStatTile(
                     label = "计划学分",
                     value = formatCredits(summary.requiredCredits),
                     unit = "分",
                     tone = NextTone.PRIMARY,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
                 NextKpiStatTile(
                     label = "已修课程",
                     value = "${summary.completedCourseCount}/${summary.totalCourseCount}",
                     unit = "门",
                     tone = NextTone.NEUTRAL,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = true),
                 )
             }
         },
@@ -391,7 +391,7 @@ private fun TrainingCategoryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
@@ -511,7 +511,7 @@ private fun TrainingCourseRow(course: ShenzhenTrainingPlanCourse) {
         }
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = true),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
