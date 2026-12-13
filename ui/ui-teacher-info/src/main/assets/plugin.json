@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "com.stupidtree.hita.ui.teacher.info",
+  "type": "ui",
+  "name": "教师与公告",
+  "version": "0.1.0",
+  "entryClass": "com.stupidtree.hita.ui.teacherinfo.TeacherInfoUiPlugin",
+  "apiVersion": 15,
+  "requiresApi": 15,
+  "composeVersion": "1.9.4",
+  "capabilities": ["hita.ui.teacher.info"],
+  "provides": ["hita.ui.teacher.info"],
+  "dependencies": []
+}
